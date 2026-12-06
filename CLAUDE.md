@@ -18,19 +18,20 @@ Deliverables:
 - Workflow chosen: Claude writes and pushes each step with an explanation; he reviews and runs it.
 - He must be able to defend every line in the interview, so keep code readable.
 
-## Data (data/*.ldjson, 30,000 rows, 22 fields; git-ignored)
+## Data (data/*.ldjson, 30,000 rows, 33 columns; git-ignored)
+Full measured facts: `reports/eda_results.md` (summary) and `reports/eda_report.md` (all tables); regenerate with `python scripts/run_eda.py`.
 Coverage after cleaning: rating/image ~100%, price 90%, browsenode 98%, child_category 83%,
 brand 72% (excluding "Generic"), gender/age ~93% (name or category), fabric ~40%,
-color 29% (extracted from name), real weight 21%.
+color 29% (extracted from name; a `colour` column exists for 20% but lists colour options, not the item's colour), real weight 21%.
 
 Findings:
-- 471 duplicate ASINs (same product crawled twice). Dedupe by ASIN, or a product returns itself.
+- 451 ASINs repeat across 922 rows (471 rows removed by deduping; 29,529 remain). Dedupe by ASIN, or a product returns itself.
 - The `rating` field is NOT a plain average of written reviews. With 1 review it shows
   4.4 etc., and disagreement with the "X out of 5 stars N customer reviews" text grows
   with review count. Likely includes star-only ratings. Decision: use `rating`, treat
   parsed review_count as a lower bound, Bayesian-shrink toward the mean of reviewed products.
   7,795 products have a rating but 0 written reviews: probably real, not fake. Document this as an assumption.
-- Weight: 79% sentinel 999999999. Also pound-conversion placeholders (4.54 g, 9.07 g, 4540 g).
+- Weight: 79% sentinel 999999999. Exactly 4.54 g (59 rows) and 9.07 g (63 rows) equal 0.01/0.02 lb in grams; no 4540 g rows exist; max real weight 998 g; 200 rows below 20 g.
 - Price ₹39–₹9,988, median ₹590, clean but skewed. Use log + clip at p1/p99.
 - Generic names repeat as different products ("BIBA Women's Straight Kurta" x70, different prices).
   Text similarity alone cannot separate them; price/color/image must.
