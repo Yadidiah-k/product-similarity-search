@@ -58,6 +58,10 @@ def strip_accents(s: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
+def strip_non_ascii(s: str) -> str:
+    return s.encode("ascii", "ignore").decode("ascii")
+
+
 def drop_apostrophes(s: str) -> str:
     """Delete apostrophes without leaving a gap: "women's" -> "womens"."""
     return _APOSTROPHES.sub("", s)
@@ -76,7 +80,7 @@ def alphanumeric_only(s: str) -> str:
 STEPS: dict[str, Step] = {
     f.__name__: f
     for f in (
-        strip_spaces, collapse_spaces, lowercase, unicode_nfkc, strip_accents,
+        strip_spaces, collapse_spaces, lowercase, unicode_nfkc, strip_accents, strip_non_ascii,
         drop_apostrophes, punctuation_to_space, alphanumeric_only,
     )
 }
