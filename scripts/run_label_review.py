@@ -13,7 +13,7 @@ from similarity.pipeline import Pipeline
 
 if __name__ == "__main__":
     settings = get_settings()
-    table_path = settings.artifacts_dir / "products.parquet"
+    table_path = settings.artifacts_dir / settings.products_table_file
     products = pd.read_parquet(table_path)
     embeddings = np.load(settings.artifacts_dir / "text_embeddings.npy")
     state = Pipeline(build_label_review_steps(), settings).run(products, {"text_embeddings": embeddings})
