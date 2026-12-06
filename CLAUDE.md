@@ -1,0 +1,76 @@
+# Project context for Claude Code
+
+## What this is
+SAP take-home for a Machine Learning Engineer role (UAE).
+Brief: https://github.com/punitmishra/sap-cxii-tech-ex-01
+Received Fri 4 Dec 2026, 5 working days. Target submission Thu 10 Dec, hard stop Fri 11 Dec.
+Reviewers want clear reasoning and well-structured code. The README's design
+decisions and trade-offs matter as much as the code.
+
+Deliverables:
+1. `find_similar_products(product_id: str, num_similar: int) -> List[str]`
+2. FastAPI `GET /find_similar_products?product_id=&num_similar=`, Dockerfile deployable on Kubernetes
+3. Bonus: ANN vector search (cite the paper), optional multimodal (text + image)
+
+## How to work with Yadidiah
+- He is learning this end to end and wants production-grade work, not a toy.
+- Explain every new term before using it. Be direct and honest; no sugarcoating.
+- Workflow chosen: Claude writes and pushes each step with an explanation; he reviews and runs it.
+- He must be able to defend every line in the interview, so keep code readable.
+
+## Data (data/*.ldjson, 30,000 rows, 22 fields; git-ignored)
+Coverage after cleaning: rating/image ~100%, price 90%, browsenode 98%, child_category 83%,
+brand 72% (excluding "Generic"), gender/age ~93% (name or category), fabric ~40%,
+color 29% (extracted from name), real weight 21%.
+
+Findings:
+- 471 duplicate ASINs (same product crawled twice). Dedupe by ASIN, or a product returns itself.
+- The `rating` field is NOT a plain average of written reviews. With 1 review it shows
+  4.4 etc., and disagreement with the "X out of 5 stars N customer reviews" text grows
+  with review count. Likely includes star-only ratings. Decision: use `rating`, treat
+  parsed review_count as a lower bound, Bayesian-shrink toward the mean of reviewed products.
+  7,795 products have a rating but 0 written reviews: probably real, not fake. Document this as an assumption.
+- Weight: 79% sentinel 999999999. Also pound-conversion placeholders (4.54 g, 9.07 g, 4540 g).
+- Price ₹39–₹9,988, median ₹590, clean but skewed. Use log + clip at p1/p99.
+- Generic names repeat as different products ("BIBA Women's Straight Kurta" x70, different prices).
+  Text similarity alone cannot separate them; price/color/image must.
+- Brand: 6,336 brands, 55% singletons, spelling variants ("aruna fashions" vs "arunafashions").
+- parent_category is useless (83% ClothingAccessories). best_seller_tag: only 13 "Y".
+
+## Agreed design
+- Offline build script -> artifacts/ ; API only loads artifacts and searches.
+- Retrieve -> score -> re-rank:
+  1. Hard filter: gender/age group when known.
+  2. Retrieve ~200 candidates by text embedding (all-MiniLM-L6-v2, L2-normalised, cosine).
+     Text = name + brand + category (+ maybe other_items_customers_buy).
+  3. Score candidates: weighted sum (weights in config) of text sim, category hierarchy
+     (same browsenode 1.0 / same child 0.7 / else 0), brand exact match (normalised),
+     color match (same family 0.5), fabric match, price sim exp(-|Δlog price|/tau),
+     weight sim only when both present. Missing feature -> drop it and renormalise weights.
+  4. Re-rank: final = sim + 0.05 * (quality - mean). Unrated products get a neutral bonus of 0,
+     never excluded (avoids cold-start bias). Rating is NOT part of similarity.
+  5. Collapse near-duplicate groups so results show one per group.
+- No one-hot vectors (we score candidates directly). No neural embeddings for categoricals (no labels).
+- Search: exact brute-force baseline + HNSW (Malkov & Yashunin 2018) via FAISS;
+  report recall@10 and latency. Optionally FAISS IVF.
+- Evaluation without labels: category agreement @10 and example queries in the README.
+
+## Planned but not built yet (Step 1.5)
+- `find_duplicates`: exact by ASIN; near-dup = block by brand, then name sim >= 0.95
+  AND price within 2% AND same color if known; group via connected components. pHash if images are added.
+- Anomaly detection, generic and per category: MAD robust z-score + Isolation Forest + LOF,
+  flag on 2-of-3 vote. Evaluate with pseudo-labels (known weight placeholders) -> precision/recall/F1.
+  Open question to Yadidiah: full ensemble or a lighter version to save time.
+- Extract gender/age, fabric, browsenode in data.py; color families.
+
+## Roadmap
+- [x] Step 1: skeleton, config.py, data.py cleaning, 14 tests
+- [ ] Step 1.5: duplicates, anomalies, extra features
+- [ ] Step 2: features + embeddings -> scripts/build_index.py -> artifacts/
+- [ ] Step 3: search.py (exact + HNSW), evaluation script
+- [ ] Step 4: FastAPI api.py (Pydantic, 404/422, /health, caching, logging), API tests
+- [ ] Step 5: Dockerfile (slim, non-root, artifacts baked or mounted), k8s/ manifests with probes, README
+
+## Commands
+pip install -r requirements.txt
+pytest
