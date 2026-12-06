@@ -17,6 +17,7 @@ Deliverables:
 - Explain every new term before using it. Be direct and honest; no sugarcoating.
 - Workflow chosen: Claude writes and pushes each step with an explanation; he reviews and runs it.
 - He must be able to defend every line in the interview, so keep code readable.
+- Code style: write like a human. No code comments or docstring blocks, no committed tests (tests/ is gitignored), descriptive function names. Explain in chat, not in the code.
 
 ## Data (data/*.ldjson, 30,000 rows, 33 columns; git-ignored)
 Full measured facts: `reports/eda_results.md` (summary) and `reports/eda_report.md` (all tables); regenerate with `python scripts/run_eda.py`.
@@ -32,7 +33,7 @@ Findings:
   parsed review_count as a lower bound, Bayesian-shrink toward the mean of reviewed products.
   7,795 products have a rating but 0 written reviews: probably real, not fake. Document this as an assumption.
 - Weight: 79% sentinel 999999999. Exactly 4.54 g (59 rows) and 9.07 g (63 rows) equal 0.01/0.02 lb in grams; no 4540 g rows exist; max real weight 998 g; 200 rows below 20 g.
-- Price ₹39–₹9,988, median ₹590, clean but skewed. Use log + clip at p1/p99.
+- Price ₹39–₹9,988, median ₹590. Seller-set, so stored values are never clipped or altered; log is used only inside the price-similarity function.
 - Generic names repeat as different products ("BIBA Women's Straight Kurta" x70, different prices).
   Text similarity alone cannot separate them; price/color/image must.
 - Brand: 6,336 brands, 55% singletons, spelling variants ("aruna fashions" vs "arunafashions").
@@ -46,8 +47,9 @@ Findings:
      Text = name + brand + category (+ maybe other_items_customers_buy).
   3. Score candidates: weighted sum (weights in config) of text sim, category hierarchy
      (same browsenode 1.0 / same child 0.7 / else 0), brand exact match (normalised),
-     color match (same family 0.5), fabric match, price sim exp(-|Δlog price|/tau),
-     weight sim only when both present. Missing feature -> drop it and renormalise weights.
+     color match (same family 0.5), fabric match, price sim exp(-|Δlog price|/tau).
+     weight sim exp(-|Δlog weight|/tau) only when both products have a real weight (20.8% of rows).
+     Missing feature -> drop it and renormalise weights.
   4. Re-rank: final = sim + 0.05 * (quality - mean). Unrated products get a neutral bonus of 0,
      never excluded (avoids cold-start bias). Rating is NOT part of similarity.
   5. Collapse near-duplicate groups so results show one per group.
