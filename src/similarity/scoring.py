@@ -4,6 +4,18 @@ import pandas as pd
 from similarity.config import Settings, get_settings
 
 
+FEATURE_NAMES = ["text", "image", "category", "brand", "color", "fabric", "price", "weight"]
+
+
+def compute_image_similarity(
+    query_vector: np.ndarray, candidate_vectors: np.ndarray, query_valid: bool, candidate_valid: np.ndarray
+) -> np.ndarray:
+    if not query_valid:
+        return np.full(len(candidate_vectors), np.nan)
+    similarity = candidate_vectors @ query_vector
+    return np.where(candidate_valid, similarity, np.nan)
+
+
 def compute_exact_match(query_value: object, candidate_values: pd.Series) -> pd.Series:
     if pd.isna(query_value):
         return pd.Series(np.nan, index=candidate_values.index)
@@ -63,6 +75,22 @@ def shrink_toward_pool_mean(scores: pd.Series, reliability: pd.Series) -> pd.Ser
     return reliability * scores + (1 - reliability) * prior
 
 
+def fill_missing_with_pool_mean(feature_scores: pd.DataFrame) -> pd.DataFrame:
+    return feature_scores.fillna(feature_scores.mean())
+
+
+def compute_text_only_similarity(feature_scores: pd.DataFrame) -> pd.Series:
+    return feature_scores["text"]
+
+
+def compute_feature_contributions(scored_features: pd.DataFrame, feature_weights: dict[str, float]) -> pd.DataFrame:
+    weights = pd.Series(feature_weights)[scored_features.columns]
+    available = scored_features.notna()
+    weight_total = available.mul(weights, axis=1).sum(axis=1)
+    contributions = scored_features.mul(weights, axis=1).div(weight_total, axis=0)
+    return contributions.add_prefix("contribution_")
+
+
 def compute_pair_label_reliability(query_reliability: float, candidate_reliability: pd.Series) -> pd.Series:
     return candidate_reliability * query_reliability
 
@@ -70,6 +98,7 @@ def compute_pair_label_reliability(query_reliability: float, candidate_reliabili
 def build_feature_weights(settings: Settings) -> dict[str, float]:
     return {
         "text": settings.feature_weight_text,
+        "image": settings.feature_weight_image,
         "category": settings.feature_weight_category,
         "brand": settings.feature_weight_brand,
         "color": settings.feature_weight_color,
@@ -107,6 +136,7 @@ def score_candidates(
     candidate_positions: np.ndarray,
     text_similarity: np.ndarray,
     settings: Settings | None = None,
+    image_similarity: np.ndarray | None = None,
 ) -> pd.DataFrame:
     settings = settings or get_settings()
     query = products.iloc[query_position]
@@ -115,6 +145,11 @@ def score_candidates(
     feature_scores = pd.DataFrame(
         {
             "text": pd.Series(text_similarity, index=candidates.index),
+            "image": pd.Series(
+                image_similarity if image_similarity is not None and settings.use_image_feature else np.nan,
+                index=candidates.index,
+                dtype=float,
+            ),
             "category": compute_category_match(
                 query["browsenode_filled"], query["child_category"],
                 candidates["browsenode_filled"], candidates["child_category"],
@@ -136,12 +171,25 @@ def score_candidates(
         pair_reliability = compute_pair_label_reliability(query["label_reliability"], candidates["label_reliability"])
         feature_scores["category"] = shrink_toward_pool_mean(feature_scores["category"], pair_reliability)
 
-    similarity = combine_feature_scores(feature_scores, build_feature_weights(settings))
-    final_score = apply_quality_bonus(
-        similarity,
-        candidates["rating_adjusted"],
-        compute_neutral_rating(products),
-        settings.quality_bonus_strength,
+    if settings.scoring_mode == "text_only":
+        scored_features = feature_scores[["text"]]
+        feature_weights = {"text": 1.0}
+    else:
+        scored_features = (
+            fill_missing_with_pool_mean(feature_scores)
+            if settings.missing_value_strategy == "pool_mean"
+            else feature_scores
+        )
+        feature_weights = build_feature_weights(settings)
+    similarity = combine_feature_scores(scored_features, feature_weights)
+    contributions = compute_feature_contributions(scored_features, feature_weights)
+    quality_bonus = settings.quality_bonus_strength * (candidates["rating_adjusted"] - compute_neutral_rating(products))
+    result = pd.concat(
+        [
+            feature_scores,
+            contributions,
+            pd.DataFrame({"similarity": similarity, "quality_bonus": quality_bonus, "final_score": similarity + quality_bonus}),
+        ],
+        axis=1,
     )
-    result = feature_scores.assign(similarity=similarity, final_score=final_score)
     return result.sort_values("final_score", ascending=False)
