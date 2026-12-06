@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from similarity.config import Settings, get_settings
+from similarity.duplicates import drop_exact_duplicates
 from similarity.normalize import IDENTIFIER_KEY, TEXT_KEY, add_keys
 
 # Columns of the final clean table, in order.
@@ -190,4 +191,10 @@ def data_quality_report(df: pd.DataFrame) -> dict[str, float]:
 
 
 def load_clean(path: Path | None = None) -> pd.DataFrame:
-    return clean(load_raw(path))
+    """Load, remove re-crawled listings (same ASIN), then clean.
+
+    De-duplication runs on the raw table because choosing the best copy
+    needs every original field (the most complete row wins).
+    """
+    raw = drop_exact_duplicates(load_raw(path), key="asin", tiebreak="crawl_timestamp")
+    return clean(raw)
