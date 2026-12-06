@@ -68,7 +68,7 @@ Findings:
 
 ## Roadmap
 - [x] Step 1: skeleton, config.py, data.py cleaning, 14 tests
-- [ ] Step 1.5: duplicates, anomalies, extra features
+- [x] Step 1.5: duplicates, extra features, modular normalisation pipeline (anomaly ensemble dropped by decision)
 - [ ] Step 2: features + embeddings -> scripts/build_index.py -> artifacts/
 - [ ] Step 3: search.py (exact + HNSW), evaluation script
 - [ ] Step 4: FastAPI api.py (Pydantic, 404/422, /health, caching, logging), API tests
