@@ -35,6 +35,10 @@ class Settings(BaseSettings):
 
     code_max_products: int = 3
     embedding_text_column: str = "text"
+    text_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_batch_size: int = 64
+    text_embeddings_file: str = "text_embeddings.npy"
+    text_embeddings_metadata_file: str = "text_embeddings.meta.json"
     label_neighbour_count: int = 20
     label_min_neighbour_agreement: float = 0.8
     label_reliability_bootstrap_resamples: int = 1000
