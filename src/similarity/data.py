@@ -29,7 +29,7 @@ from similarity.normalize import IDENTIFIER_KEY, TEXT_KEY, add_keys
 
 # Columns of the final clean table, in order.
 CLEAN_COLUMNS = [
-    "product_id", "name", "name_key", "brand", "brand_key", "color", "price", "weight_g",
+    "product_id", "name", "name_key", "brand", "brand_key", "color", "price", "weight_g", "browsenode",
     "rating", "review_count", "rating_adjusted",
     "parent_category", "child_category", "image_url", "text",
 ]
@@ -72,6 +72,8 @@ def parse_weight_grams(raw: object, settings: Settings | None = None) -> float:
     value = float(m.group(1).replace(",", ""))
     if m.group(2).lower().startswith("k"):
         value *= 1000
+    if any(abs(value - placeholder) < 1e-6 for placeholder in s.weight_placeholder_values_g):
+        return np.nan
     return value if s.weight_min_g <= value <= s.weight_max_g else np.nan
 
 
@@ -132,7 +134,7 @@ def bayesian_rating(rating: pd.Series, reviews: pd.Series, prior_strength: float
     A 5.0 from 1 review ends up near the mean; a 4.6 from 500 reviews
     stays at about 4.6.
     """
-    mean = rating.mean()
+    mean = rating[reviews > 0].mean()
     n = reviews.astype(float)
     return (prior_strength * mean + n * rating) / (prior_strength + n)
 
@@ -168,6 +170,7 @@ def clean(raw: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
     df["parent_category"] = raw["sales_rank_in_parent_category"].map(first_category)
     df["child_category"] = raw["sales_rank_in_child_category"].map(first_category)
     df["image_url"] = raw["medium"].map(first_image)
+    df["browsenode"] = raw["browsenode"].astype("string")
 
     # One text field for the embedding model. Category is written out
     # ("WomensKurtasKurtis" -> "Womens Kurtas Kurtis") so the model can read it.

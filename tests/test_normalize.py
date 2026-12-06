@@ -85,7 +85,7 @@ def test_clean_adds_keys_without_touching_name_or_brand():
         "uniq_id": "a1", "product_name": "BIBA Women's  Kurta", "brand": "Aruna-Fashions",
         "sales_price": "799", "weight": "999999999", "rating": "4.0",
         "product_details__k_v_pairs": None, "sales_rank_in_parent_category": None,
-        "sales_rank_in_child_category": None, "medium": None,
+        "sales_rank_in_child_category": None, "medium": None, "browsenode": None,
     }])
     row = clean(raw).iloc[0]
     assert row["name"] == "BIBA Women's  Kurta"

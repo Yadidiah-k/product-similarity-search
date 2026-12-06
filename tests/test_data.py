@@ -78,7 +78,7 @@ def test_clean_end_to_end():
                 "product_details__k_v_pairs": {"Customer_Reviews": "4.0 out of 5 stars 12 customer reviews"},
                 "sales_rank_in_parent_category": {"ClothingAccessories": "#1"},
                 "sales_rank_in_child_category": {"WomensKurtasKurtis": "#5"},
-                "medium": "http://img/1.jpg|http://img/2.jpg",
+                "medium": "http://img/1.jpg|http://img/2.jpg", "browsenode": "100",
             },
             {
                 "uniq_id": "b2", "product_name": "Cotton Shorts", "brand": None,
@@ -86,7 +86,7 @@ def test_clean_end_to_end():
                 "product_details__k_v_pairs": None,
                 "sales_rank_in_parent_category": None,
                 "sales_rank_in_child_category": None,
-                "medium": None,
+                "medium": None, "browsenode": None,
             },
         ]
     )
