@@ -31,6 +31,27 @@ class Settings(BaseSettings):
     # Bayesian rating prior: a product needs about this many reviews before
     # its own rating outweighs the dataset average.
     rating_prior_strength: float = 10.0
+    weight_placeholder_values_g: tuple[float, ...] = (4.54, 9.07)
+
+    candidate_pool_size: int = 200
+    gender_keep_unknown: bool = True
+
+    feature_weight_text: float = 0.40
+    feature_weight_category: float = 0.15
+    feature_weight_brand: float = 0.10
+    feature_weight_color: float = 0.10
+    feature_weight_fabric: float = 0.05
+    feature_weight_price: float = 0.15
+    feature_weight_weight: float = 0.05
+
+    price_tau: float = 0.5
+    weight_tau: float = 0.5
+    category_child_score: float = 0.7
+    color_family_score: float = 0.5
+    quality_bonus_strength: float = 0.05
+
+    near_dup_price_tolerance: float = 0.02
+    near_dup_image_veto: bool = True
 
 
 @lru_cache
