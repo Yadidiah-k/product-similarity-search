@@ -44,9 +44,22 @@ class Settings(BaseSettings):
     label_reliability_bootstrap_resamples: int = 1000
     use_label_reliability: bool = True
     candidate_pool_size: int = 200
+    max_num_similar: int = 100
+    use_image_feature: bool = True
+    retrieval_backend: str = "hnsw"
+    hnsw_neighbours_per_node: int = 16
+    hnsw_construction_depth: int = 200
+    hnsw_search_depth: int = 256
+    hnsw_index_file: str = "text_hnsw.index"
+    hnsw_metadata_file: str = "text_hnsw.meta.json"
+    products_table_file: str = "products_with_images.parquet"
+    scoring_mode: str = "weighted"
+    missing_value_strategy: str = "pool_mean"
+    collapse_near_duplicates: bool = True
     gender_keep_unknown: bool = True
 
     feature_weight_text: float = 0.40
+    feature_weight_image: float = 0.6
     feature_weight_category: float = 0.15
     feature_weight_brand: float = 0.10
     feature_weight_color: float = 0.10
