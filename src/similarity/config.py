@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     rating_prior_strength: float = 10.0
     weight_placeholder_values_g: tuple[float, ...] = (4.54, 9.07)
 
+    code_max_products: int = 3
+    embedding_text_column: str = "text"
+    label_neighbour_count: int = 20
+    label_min_neighbour_agreement: float = 0.8
+    label_reliability_bootstrap_resamples: int = 1000
+    use_label_reliability: bool = True
     candidate_pool_size: int = 200
     gender_keep_unknown: bool = True
 
