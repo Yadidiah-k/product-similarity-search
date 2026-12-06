@@ -24,10 +24,11 @@ import numpy as np
 import pandas as pd
 
 from similarity.config import Settings, get_settings
+from similarity.normalize import IDENTIFIER_KEY, TEXT_KEY, add_keys
 
 # Columns of the final clean table, in order.
 CLEAN_COLUMNS = [
-    "product_id", "name", "brand", "color", "price", "weight_g",
+    "product_id", "name", "name_key", "brand", "brand_key", "color", "price", "weight_g",
     "rating", "review_count", "rating_adjusted",
     "parent_category", "child_category", "image_url", "text",
 ]
@@ -173,6 +174,9 @@ def clean(raw: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
     df["text"] = (
         df["name"] + ". " + df["brand"].fillna("") + ". " + category_text
     ).str.strip(" .")
+
+    # Comparison keys for duplicate detection. The original columns stay as they are.
+    df = add_keys(df, {"name_key": ("name", TEXT_KEY), "brand_key": ("brand", IDENTIFIER_KEY)})
 
     # IDs must be unique: the API looks products up by them.
     df = df.drop_duplicates("product_id").reset_index(drop=True)
