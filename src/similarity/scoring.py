@@ -56,6 +56,17 @@ def compute_category_match(
     return score
 
 
+def shrink_toward_pool_mean(scores: pd.Series, reliability: pd.Series) -> pd.Series:
+    prior = scores.mean()
+    if pd.isna(prior):
+        return scores
+    return reliability * scores + (1 - reliability) * prior
+
+
+def compute_pair_label_reliability(query_reliability: float, candidate_reliability: pd.Series) -> pd.Series:
+    return candidate_reliability * query_reliability
+
+
 def build_feature_weights(settings: Settings) -> dict[str, float]:
     return {
         "text": settings.feature_weight_text,
@@ -120,6 +131,10 @@ def score_candidates(
             "weight": compute_weight_similarity(query["weight_g"], candidates["weight_g"], settings.weight_tau),
         }
     )
+
+    if settings.use_label_reliability and "label_reliability" in products.columns:
+        pair_reliability = compute_pair_label_reliability(query["label_reliability"], candidates["label_reliability"])
+        feature_scores["category"] = shrink_toward_pool_mean(feature_scores["category"], pair_reliability)
 
     similarity = combine_feature_scores(feature_scores, build_feature_weights(settings))
     final_score = apply_quality_bonus(
