@@ -6,20 +6,23 @@ import threading
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Callable, List, Protocol, TypeVar
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from opentelemetry import trace
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from similarity.catalogue import ProductCatalogue
 from similarity.config import Settings, get_settings
 from similarity.search import ProductNotFoundError
 from similarity.telemetry import Telemetry, build_telemetry, configure_logging, instrument_search_steps
 
 logger = logging.getLogger("similarity.api")
+FRONTEND_PAGE = Path(__file__).parent / "static" / "index.html"
 Result = TypeVar("Result")
 
 
@@ -46,6 +49,18 @@ class SimilarProductExplanation(BaseModel):
 
 class HealthStatus(BaseModel):
     status: str
+
+
+class ProductSummary(BaseModel):
+    product_id: str
+    name: str
+    brand: str | None = None
+    price: float | None = None
+    image_url: str | None = None
+    category: str | None = None
+    gender_age: str | None = None
+    rating: float | None = None
+    review_count: int | None = None
 
 
 class ServiceOverloadedError(Exception):
@@ -106,6 +121,13 @@ def count_products(searcher: ProductSearcher) -> int | None:
     return None if products is None else len(products)
 
 
+def build_catalogue(searcher: ProductSearcher) -> ProductCatalogue | None:
+    products = getattr(searcher, "products", None)
+    if products is None or not hasattr(products, "columns") or "product_id" not in products.columns:
+        return None
+    return ProductCatalogue(products)
+
+
 def find_route_path(request: Request) -> str:
     route = request.scope.get("route")
     return getattr(route, "path", request.url.path)
@@ -135,6 +157,7 @@ def create_app(
         products = count_products(searcher)
         if products is not None:
             service_metrics.index_products.set(products)
+        app.state.catalogue = build_catalogue(searcher)
         app.state.searcher = searcher
         logger.info("search index loaded", extra={"load_seconds": round(load_seconds, 2), "products": products, "traced_steps": traced_steps})
         yield
@@ -148,6 +171,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.searcher = None
+    app.state.catalogue = None
     FastAPIInstrumentor.instrument_app(
         app,
         tracer_provider=telemetry.tracer_provider,
@@ -160,6 +184,13 @@ def create_app(
         if searcher is None:
             raise HTTPException(status_code=503, detail="Search index is not loaded yet")
         return searcher
+
+    def get_catalogue(request: Request) -> ProductCatalogue:
+        get_ready_searcher(request)
+        catalogue = request.app.state.catalogue
+        if catalogue is None:
+            raise HTTPException(status_code=501, detail="This searcher does not expose a product catalogue")
+        return catalogue
 
     async def run_with_limits(work: Callable[[], Result]) -> Result:
         if not limiter.try_acquire():
@@ -204,7 +235,7 @@ def create_app(
         finally:
             elapsed = time.perf_counter() - started
             route = find_route_path(request)
-            if route not in ("/health", "/ready"):
+            if route not in ("/health", "/ready", "/"):
                 service_metrics.request_duration.record(elapsed, {"route": route, "status_code": status_code})
                 logger.info(
                     "request completed",
@@ -242,6 +273,10 @@ def create_app(
         logger.exception("unhandled error", extra={"route": find_route_path(request)})
         return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
+    @app.get("/", include_in_schema=False)
+    def serve_frontend() -> FileResponse:
+        return FileResponse(FRONTEND_PAGE)
+
     @app.get("/health", response_model=HealthStatus, tags=["operations"])
     def report_liveness() -> HealthStatus:
         return HealthStatus(status="ok")
@@ -270,6 +305,29 @@ def create_app(
     ) -> list[dict]:
         searcher = get_ready_searcher(request)
         return await run_with_limits(lambda: searcher.explain_similar_products(product_id.strip(), num_similar))
+
+    @app.get("/products/search", response_model=List[ProductSummary], tags=["catalogue"])
+    def search_products_by_name(
+        request: Request,
+        query: str = Query(..., min_length=2, max_length=100, description="Words that must all appear in the product name"),
+        limit: int = Query(20, ge=1, le=50),
+    ) -> list[dict]:
+        return get_catalogue(request).search_by_name(query, limit)
+
+    @app.get("/products/sample", response_model=List[ProductSummary], tags=["catalogue"])
+    def sample_products(request: Request, count: int = Query(8, ge=1, le=24)) -> list[dict]:
+        return get_catalogue(request).sample_products(count)
+
+    @app.get("/products/lookup", response_model=List[ProductSummary], tags=["catalogue"])
+    def lookup_products(request: Request, ids: List[str] = Query(..., max_length=100)) -> list[dict]:
+        return get_catalogue(request).find_products(ids)
+
+    @app.get("/products/{product_id}", response_model=ProductSummary, tags=["catalogue"])
+    def get_product(request: Request, product_id: str) -> dict:
+        product = get_catalogue(request).find_product(product_id.strip())
+        if product is None:
+            raise ProductNotFoundError(product_id)
+        return product
 
     return app
 

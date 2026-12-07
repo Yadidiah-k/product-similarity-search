@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Similar products</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #F1F3F7;
+  --sheet: #FFFFFF;
+  --ink: #1B2340;
+  --ink-soft: #5A6180;
+  --rule: #D6DBE6;
+  --indigo: #2E3A8C;
+  --focus: #E3A21A;
+  --t-text: #2E3A8C;
+  --t-image: #1F7A72;
+  --t-category: #D9961A;
+  --t-brand: #B23A48;
+  --t-color: #7A3E86;
+  --t-fabric: #7C8A2E;
+  --t-price: #3F86BF;
+  --t-weight: #8A94A6;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--body); }
+a { color: var(--indigo); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.page { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+.masthead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 440px); gap: 24px; align-items: end; padding-bottom: 24px; border-bottom: 2px solid var(--ink); }
+.masthead h1 { font: 700 clamp(2.1rem, 4.6vw, 3.4rem)/1.02 var(--display); letter-spacing: -0.02em; margin: 0; }
+.masthead p { margin: 10px 0 0; color: var(--ink-soft); max-width: 56ch; }
+.finder { position: relative; }
+.finder label { display: block; font-weight: 500; margin-bottom: 6px; }
+.finder-row { display: flex; gap: 8px; }
+.finder input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--sheet); color: var(--ink); }
+button { font: 500 15px/1 var(--body); cursor: pointer; border-radius: 6px; padding: 11px 14px; border: 1.5px solid var(--ink); background: var(--ink); color: #fff; }
+button.quiet { background: transparent; color: var(--ink); }
+.matches { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 6px 0 0; padding: 4px; list-style: none; background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 6px; max-height: 360px; overflow-y: auto; }
+.matches button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: transparent; color: var(--ink); border: 0; padding: 8px; line-height: 1.3; font-weight: 400; }
+.matches button:hover, .matches button:focus-visible { background: var(--paper); }
+.matches img { width: 36px; height: 36px; object-fit: contain; background: #fff; flex: none; }
+.matches .empty { padding: 10px; color: var(--ink-soft); }
+.starter { padding: 28px 0 0; }
+.starter h2, .results-head h2 { font: 700 1.35rem/1.2 var(--display); margin: 0 0 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { background: var(--sheet); color: var(--ink); border-color: var(--rule); font-weight: 400; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips button:hover { border-color: var(--ink); }
+.query { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; padding: 28px 0; border-bottom: 1px solid var(--rule); }
+.query img { width: 180px; height: 220px; object-fit: contain; background: var(--sheet); border: 1px solid var(--rule); }
+.query h2 { font: 700 clamp(1.3rem, 2.4vw, 1.8rem)/1.15 var(--display); margin: 2px 0 10px; max-width: 34ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; color: var(--ink-soft); }
+.facts strong { color: var(--ink); font-weight: 500; }
+.product-id { margin-top: 12px; font-size: 13px; color: var(--ink-soft); word-break: break-all; }
+.results-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; padding: 24px 0 8px; }
+.results-head h2 { margin: 0; }
+.controls { display: flex; align-items: center; gap: 14px; color: var(--ink-soft); font-size: 14px; }
+.controls select { font: inherit; color: var(--ink); padding: 6px 8px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--sheet); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 18px; padding: 0; list-style: none; font-size: 13px; color: var(--ink-soft); }
+.legend span { display: inline-block; width: 18px; height: 8px; margin-right: 6px; vertical-align: middle; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); align-items: start; gap: 28px 20px; margin: 0; padding: 0; list-style: none; }
+.result { display: flex; flex-direction: column; }
+.result button.pick { all: unset; cursor: pointer; display: block; }
+.result button.pick:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.result img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: var(--sheet); border: 1px solid var(--rule); }
+.result h3 { font: 500 15px/1.35 var(--body); margin: 10px 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.result .meta { font-size: 14px; color: var(--ink-soft); margin: 0; }
+.weave { margin-top: 10px; }
+.weave-track { display: flex; height: 14px; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 10%); border-bottom: 1px solid var(--rule); }
+.weave-track span { height: 100%; }
+.weave-track span.filled-in { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.85) 0 2px, transparent 2px 5px); }
+.weave-score { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+.weave-score strong { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+details.why { margin-top: 6px; font-size: 13px; color: var(--ink-soft); }
+details.why summary { cursor: pointer; color: var(--indigo); }
+details.why table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+details.why td { padding: 2px 0; border-bottom: 1px solid var(--rule); }
+details.why td:not(:first-child) { text-align: right; }
+.status { padding: 24px 0; color: var(--ink-soft); }
+.status.error { color: var(--t-brand); }
+.placeholder { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; background: var(--sheet); border: 1px solid var(--rule); color: var(--ink-soft); font-size: 13px; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 8px 24px; }
+@media (max-width: 760px) {
+  .masthead { grid-template-columns: 1fr; }
+  .query { grid-template-columns: 1fr; }
+  .query img { width: 100%; max-width: 260px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+  .result h3 { font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .weave-track span { transform-origin: left; animation: weave-in 420ms ease-out both; }
+  @keyframes weave-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <div>
+      <h1>Similar products, and why they match</h1>
+      <p>Pick any product from the 29,529-item Amazon India fashion catalogue. The service retrieves candidates by text meaning, then scores them on image, category, brand, colour, fabric, price and weight.</p>
+    </div>
+    <div class="finder">
+      <label for="search">Search by product name</label>
+      <div class="finder-row">
+        <input id="search" type="search" autocomplete="off" placeholder="e.g. cotton kurta, denim jacket" aria-controls="matches" aria-expanded="false">
+        <button class="quiet" id="random" type="button">Random product</button>
+      </div>
+      <ul class="matches" id="matches" role="listbox" hidden></ul>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="starter" id="starter">
+      <h2>Start with one of these</h2>
+      <div class="chips" id="chips"><span class="status">Loading products…</span></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Each bar shows how much every feature added to the score. The rating bonus only breaks near ties.</span>
+    <a href="/docs">API reference</a>
+    <a href="/explain_similar_products?product_id=&num_similar=5" id="raw-link">Raw explanation JSON</a>
+  </footer>
+</div>
+
+<template id="result-template">
+  <li class="result">
+    <button class="pick" type="button">
+      <div class="thumb"></div>
+      <h3></h3>
+    </button>
+    <p class="meta"></p>
+    <div class="weave">
+      <div class="weave-track" role="img"></div>
+      <div class="weave-score"><span>score</span><strong></strong></div>
+    </div>
+    <details class="why"><summary>Why this match</summary><table><tbody></tbody></table></details>
+  </li>
+</template>
+
+<script>
+const FEATURES = [
+  ["text", "Text meaning"], ["image", "Image"], ["category", "Category"], ["brand", "Brand"],
+  ["color", "Colour"], ["fabric", "Fabric"], ["price", "Price"], ["weight", "Weight"],
+];
+const state = { productId: null, count: 10, searchTimer: null, searchToken: 0 };
+const main = document.getElementById("main");
+const searchInput = document.getElementById("search");
+const matchList = document.getElementById("matches");
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+
+async function callApi(path, attempt = 0) {
+  const response = await fetch(path);
+  if (response.status === 429 && attempt < 3) {
+    const waitSeconds = Number(response.headers.get("Retry-After") || 1);
+    await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000 * (attempt + 1)));
+    return callApi(path, attempt + 1);
+  }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(typeof body.detail === "string" ? body.detail : `Request failed with status ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return { body, milliseconds: response.headers.get("X-Response-Time-Ms") };
+}
+
+function describePrice(price) {
+  return price == null ? "Price not listed" : rupees.format(price);
+}
+
+function buildImage(product, className) {
+  if (!product.image_url) return buildPlaceholder();
+  const image = document.createElement("img");
+  image.src = product.image_url;
+  image.alt = product.name;
+  image.loading = "lazy";
+  if (className) image.className = className;
+  image.addEventListener("error", () => image.replaceWith(buildPlaceholder()), { once: true });
+  return image;
+}
+
+function buildPlaceholder() {
+  const box = document.createElement("div");
+  box.className = "placeholder";
+  box.textContent = "Image unavailable";
+  return box;
+}
+
+function showStatus(message, isError = false) {
+  const status = document.createElement("p");
+  status.className = isError ? "status error" : "status";
+  status.textContent = message;
+  return status;
+}
+
+async function loadStarterProducts() {
+  const chips = document.getElementById("chips");
+  try {
+    const { body } = await callApi("/products/sample?count=8");
+    chips.replaceChildren(...body.map(product => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.textContent = product.name;
+      chip.title = product.name;
+      chip.addEventListener("click", () => selectProduct(product.product_id));
+      return chip;
+    }));
+  } catch (error) {
+    chips.replaceChildren(showStatus(error.message, true));
+  }
+}
+
+function closeMatches() {
+  matchList.hidden = true;
+  searchInput.setAttribute("aria-expanded", "false");
+}
+
+async function searchProducts(query) {
+  const token = ++state.searchToken;
+  try {
+    const { body } = await callApi(`/products/search?query=${encodeURIComponent(query)}&limit=12`);
+    if (token !== state.searchToken) return;
+    if (!body.length) {
+      matchList.innerHTML = `<li class="empty">No product names contain “${query.replace(/[<>&]/g, "")}”. Try fewer words.</li>`;
+    } else {
+      matchList.replaceChildren(...body.map(product => {
+        const item = document.createElement("li");
+        const option = document.createElement("button");
+        option.type = "button";
+        option.setAttribute("role", "option");
+        option.append(buildImage(product), document.createTextNode(`${product.name}, ${describePrice(product.price)}`));
+        option.addEventListener("click", () => { closeMatches(); selectProduct(product.product_id); });
+        item.append(option);
+        return item;
+      }));
+    }
+    matchList.hidden = false;
+    searchInput.setAttribute("aria-expanded", "true");
+  } catch (error) {
+    matchList.replaceChildren(showStatus(error.message, true));
+    matchList.hidden = false;
+  }
+}
+
+function renderQueryProduct(product) {
+  const section = document.createElement("section");
+  section.className = "query";
+  section.setAttribute("aria-label", "Selected product");
+  const details = document.createElement("div");
+  const title = document.createElement("h2");
+  title.textContent = product.name;
+  const facts = document.createElement("ul");
+  facts.className = "facts";
+  const factRows = [
+    ["Price", describePrice(product.price)],
+    ["Brand", product.brand || "Not listed"],
+    ["Category", product.category || "Not listed"],
+    ["For", product.gender_age || "Not stated"],
+    ["Rating", product.rating == null ? "No rating" : `${product.rating} from ${product.review_count ?? 0} written reviews`],
+  ];
+  facts.append(...factRows.map(([label, value]) => {
+    const item = document.createElement("li");
+    item.innerHTML = `${label} <strong></strong>`;
+    item.querySelector("strong").textContent = value;
+    return item;
+  }));
+  const id = document.createElement("p");
+  id.className = "product-id";
+  id.textContent = `Product ID ${product.product_id}`;
+  details.append(title, facts, id);
+  section.append(buildImage(product), details);
+  return section;
+}
+
+function renderLegend() {
+  const legend = document.createElement("ul");
+  legend.className = "legend";
+  legend.setAttribute("aria-label", "Score colours");
+  legend.innerHTML = FEATURES.map(([key, label]) => `<li><span style="background: var(--t-${key})"></span>${label}</li>`).join("")
+    + `<li><span style="background: var(--t-text); background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.85) 0 2px, transparent 2px 5px)"></span>Missing, filled with the candidate average</li>`;
+  return legend;
+}
+
+function renderResult(explanation, product) {
+  const node = document.getElementById("result-template").content.firstElementChild.cloneNode(true);
+  node.querySelector(".thumb").replaceWith(buildImage(product));
+  node.querySelector("h3").textContent = product.name;
+  node.querySelector(".meta").textContent = [describePrice(product.price), product.brand].filter(Boolean).join(", ");
+  node.querySelector("button.pick").addEventListener("click", () => selectProduct(product.product_id));
+  node.querySelector("button.pick").setAttribute("aria-label", `Find products similar to ${product.name}`);
+
+  const contributions = FEATURES.map(([key]) => [key, explanation.features[key] || {}]);
+  const total = contributions.reduce((sum, [, feature]) => sum + (feature.contribution || 0), 0) || 1;
+  const track = node.querySelector(".weave-track");
+  const filledLength = Math.max(0, Math.min(1, explanation.similarity));
+  track.replaceChildren(...contributions.filter(([, feature]) => feature.contribution > 0).map(([key, feature]) => {
+    const thread = document.createElement("span");
+    thread.style.width = `${(feature.contribution / total) * filledLength * 100}%`;
+    thread.style.backgroundColor = `var(--t-${key})`;
+    if (feature.imputed) thread.classList.add("filled-in");
+    return thread;
+  }));
+  track.setAttribute("aria-label", `Similarity ${explanation.similarity.toFixed(2)}`);
+  node.querySelector(".weave-score strong").textContent = explanation.final_score.toFixed(3);
+
+  const rows = contributions.map(([key, feature]) => {
+    const label = FEATURES.find(([name]) => name === key)[1];
+    const score = feature.score == null ? (feature.imputed ? "filled in" : "not used") : feature.score.toFixed(2);
+    const contribution = feature.contribution == null ? "–" : feature.contribution.toFixed(3);
+    return `<tr><td>${label}</td><td>${score}</td><td>${contribution}</td></tr>`;
+  });
+  rows.push(`<tr><td>Rating bonus</td><td></td><td>${explanation.quality_bonus >= 0 ? "+" : ""}${explanation.quality_bonus.toFixed(3)}</td></tr>`);
+  node.querySelector("tbody").innerHTML = `<tr><td></td><td>match</td><td>adds</td></tr>` + rows.join("");
+  return node;
+}
+
+async function selectProduct(productId, updateHistory = true) {
+  state.productId = productId;
+  if (updateHistory) history.pushState({ productId }, "", `?product=${encodeURIComponent(productId)}`);
+  document.getElementById("raw-link").href = `/explain_similar_products?product_id=${encodeURIComponent(productId)}&num_similar=${state.count}`;
+  main.replaceChildren(showStatus("Finding similar products…"));
+  try {
+    const [{ body: product }, { body: explanations, milliseconds }] = await Promise.all([
+      callApi(`/products/${encodeURIComponent(productId)}`),
+      callApi(`/explain_similar_products?product_id=${encodeURIComponent(productId)}&num_similar=${state.count}`),
+    ]);
+    if (state.productId !== productId) return;
+    const ids = explanations.map(item => `ids=${encodeURIComponent(item.product_id)}`).join("&");
+    const { body: summaries } = ids ? await callApi(`/products/lookup?${ids}`) : { body: [] };
+    const summaryById = new Map(summaries.map(item => [item.product_id, item]));
+
+    const head = document.createElement("div");
+    head.className = "results-head";
+    head.innerHTML = `<h2>Similar products</h2><div class="controls"><span id="timing"></span><label>Show <select id="count"><option>5</option><option>10</option><option>20</option></select></label></div>`;
+    head.querySelector("#timing").textContent = milliseconds ? `answered in ${milliseconds} ms` : "";
+    const countSelect = head.querySelector("#count");
+    countSelect.value = String(state.count);
+    countSelect.addEventListener("change", () => { state.count = Number(countSelect.value); selectProduct(productId, false); });
+
+    const grid = document.createElement("ul");
+    grid.className = "grid";
+    grid.append(...explanations.map(item => renderResult(item, summaryById.get(item.product_id) || { product_id: item.product_id, name: item.name })));
+
+    main.replaceChildren(renderQueryProduct(product), head, renderLegend(), explanations.length ? grid : showStatus("No similar products passed the filters for this item."));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (error) {
+    const message = error.status === 404 ? "That product ID is not in the catalogue. Search by name or pick a random product." : error.message;
+    main.replaceChildren(showStatus(message, true));
+  }
+}
+
+searchInput.addEventListener("input", () => {
+  clearTimeout(state.searchTimer);
+  const query = searchInput.value.trim();
+  if (query.length < 2) { closeMatches(); return; }
+  state.searchTimer = setTimeout(() => searchProducts(query), 220);
+});
+searchInput.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeMatches();
+  if (event.key === "ArrowDown" && !matchList.hidden) { event.preventDefault(); matchList.querySelector("button")?.focus(); }
+});
+matchList.addEventListener("keydown", event => {
+  const options = [...matchList.querySelectorAll("button")];
+  const index = options.indexOf(document.activeElement);
+  if (event.key === "ArrowDown") { event.preventDefault(); options[Math.min(index + 1, options.length - 1)]?.focus(); }
+  if (event.key === "ArrowUp") { event.preventDefault(); (index <= 0 ? searchInput : options[index - 1]).focus(); }
+  if (event.key === "Escape") { closeMatches(); searchInput.focus(); }
+});
+document.addEventListener("click", event => { if (!event.target.closest(".finder")) closeMatches(); });
+document.getElementById("random").addEventListener("click", async () => {
+  try {
+    const { body } = await callApi("/products/sample?count=1");
+    if (body.length) selectProduct(body[0].product_id);
+  } catch (error) {
+    main.replaceChildren(showStatus(error.message, true));
+  }
+});
+window.addEventListener("popstate", event => {
+  if (event.state?.productId) selectProduct(event.state.productId, false);
+});
+
+const startingProduct = new URLSearchParams(location.search).get("product");
+if (startingProduct) selectProduct(startingProduct, false); else loadStarterProducts();
+</script>
+</body>
+</html>

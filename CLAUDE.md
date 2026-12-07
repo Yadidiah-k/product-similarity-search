@@ -75,7 +75,9 @@ Findings:
 - [x] Step 5a: Dockerfile (multi-stage, slim, non-root, healthcheck, artifacts baked in), requirements-api.txt (no torch at serve time), k8s/ deployment + service + configmap with startup/readiness/liveness probes
 - [x] Step 5c: observability + resilience: telemetry.py (OTel traces/metrics via OTLP, JSON logs with trace ids), search-step spans by wrapping (search.py untouched), load shedding 429 + Retry-After, timeouts 504, thread-safe LRU cache with hit/miss metrics; docker-compose with collector, Jaeger, Prometheus, Grafana dashboard
 - [ ] Next (agreed): precompute top-K lookup; later the event-driven indexer (Redis Streams, embed_new_products with fit/transform split, versioned hot-swap, DLQ)
-- [ ] Step 5b: README (design, trade-offs, honest evaluation incl. circular metrics and co-purchase caveat, AI-assistance note, how to run)
+- [x] Step 5b: README (design, trade-offs, honest evaluation incl. circular metrics and co-purchase caveat, Part 3 with HNSW citation, AI-assistance note, how to run)
+- [x] Frontend: src/similarity/static/index.html served at /, catalogue.py + /products/* endpoints (lookup, name search, sample)
+- [ ] Run scripts/check_hnsw_pool_recall.py on the real MiniLM embeddings and commit reports/hnsw_pool_recall.md (FAISS does not raise efSearch to k; on stand-in vectors efSearch 64 gave recall@200 0.76, 256 gave 0.985)
 - [ ] Before submitting: turn off use_label_reliability (no measurable effect), final numbers on the 12k co-purchase query set, test `docker build` + `docker run` locally
 
 ## Serving notes
