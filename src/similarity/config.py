@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     near_dup_price_tolerance: float = 0.02
     near_dup_image_veto: bool = True
 
+    api_cache_size: int = 4096
+    log_level: str = "INFO"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -1,0 +1,13 @@
+.git
+.venv
+venv
+data
+experiments
+reports
+scripts
+tests
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.md
+artifacts/*.tmp*

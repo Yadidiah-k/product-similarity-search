@@ -5,17 +5,21 @@ import json
 import os
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
-import sentence_transformers
-from sentence_transformers import SentenceTransformer
 
 from similarity.config import Settings, get_settings
 from similarity.pipeline import PipelineState, PipelineStep
 
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
+
 
 def load_text_model(model_name: str) -> SentenceTransformer:
+    from sentence_transformers import SentenceTransformer
+
     return SentenceTransformer(model_name)
 
 
@@ -36,6 +40,8 @@ def hash_product_ids(product_ids: pd.Series) -> str:
 
 
 def build_embedding_metadata(table: pd.DataFrame, embeddings: np.ndarray, settings: Settings) -> dict:
+    import sentence_transformers
+
     return {
         "model_name": settings.text_model_name,
         "text_column": settings.embedding_text_column,

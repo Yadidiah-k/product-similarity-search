@@ -69,10 +69,18 @@ Findings:
 ## Roadmap
 - [x] Step 1: skeleton, config.py, data.py cleaning, 14 tests
 - [x] Step 1.5: duplicates, extra features, modular normalisation pipeline (anomaly ensemble dropped by decision)
-- [ ] Step 2: features + embeddings -> scripts/build_index.py -> artifacts/
-- [ ] Step 3: search.py (exact + HNSW), evaluation script
-- [ ] Step 4: FastAPI api.py (Pydantic, 404/422, /health, caching, logging), API tests
-- [ ] Step 5: Dockerfile (slim, non-root, artifacts baked or mounted), k8s/ manifests with probes, README
+- [x] Step 2: features + embeddings -> scripts/build_text_embeddings.py, image pipeline -> artifacts/
+- [x] Step 3: search.py (exact + HNSW), evaluation and ANN benchmark reports
+- [x] Step 4: FastAPI src/similarity/api.py (Pydantic, 404/422/500/503, /health, /ready, LRU cache, timing logs); app.py at repo root matches the brief's `uvicorn app:app`
+- [x] Step 5a: Dockerfile (multi-stage, slim, non-root, healthcheck, artifacts baked in), requirements-api.txt (no torch at serve time), k8s/ deployment + service + configmap with startup/readiness/liveness probes
+- [ ] Step 5b: README (design, trade-offs, honest evaluation incl. circular metrics and co-purchase caveat, AI-assistance note, how to run)
+- [ ] Before submitting: turn off use_label_reliability (no measurable effect), final numbers on the 12k co-purchase query set, test `docker build` + `docker run` locally
+
+## Serving notes
+- The API depends only on the `ProductSearcher` protocol (find_similar_products, explain_similar_products). Any change inside search.py is picked up without touching api.py, as long as those two methods keep their signatures.
+- `create_app(load_searcher=...)` takes the searcher factory, so tests inject a fake and the server loads `SimilaritySearcher.from_artifacts`.
+- Serving never runs a model: every product is already embedded offline. sentence-transformers is imported lazily so the API image ships without torch.
+- Build order before `docker build`: run_pipeline.py -> build_text_embeddings.py -> image pipeline (optional) -> build_hnsw_index.py, so artifacts/ is complete.
 
 ## Commands
 pip install -r requirements.txt
