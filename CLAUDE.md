@@ -73,6 +73,8 @@ Findings:
 - [x] Step 3: search.py (exact + HNSW), evaluation and ANN benchmark reports
 - [x] Step 4: FastAPI src/similarity/api.py (Pydantic, 404/422/500/503, /health, /ready, LRU cache, timing logs); app.py at repo root matches the brief's `uvicorn app:app`
 - [x] Step 5a: Dockerfile (multi-stage, slim, non-root, healthcheck, artifacts baked in), requirements-api.txt (no torch at serve time), k8s/ deployment + service + configmap with startup/readiness/liveness probes
+- [x] Step 5c: observability + resilience: telemetry.py (OTel traces/metrics via OTLP, JSON logs with trace ids), search-step spans by wrapping (search.py untouched), load shedding 429 + Retry-After, timeouts 504, thread-safe LRU cache with hit/miss metrics; docker-compose with collector, Jaeger, Prometheus, Grafana dashboard
+- [ ] Next (agreed): precompute top-K lookup; later the event-driven indexer (Redis Streams, embed_new_products with fit/transform split, versioned hot-swap, DLQ)
 - [ ] Step 5b: README (design, trade-offs, honest evaluation incl. circular metrics and co-purchase caveat, AI-assistance note, how to run)
 - [ ] Before submitting: turn off use_label_reliability (no measurable effect), final numbers on the 12k co-purchase query set, test `docker build` + `docker run` locally
 
@@ -81,6 +83,11 @@ Findings:
 - `create_app(load_searcher=...)` takes the searcher factory, so tests inject a fake and the server loads `SimilaritySearcher.from_artifacts`.
 - Serving never runs a model: every product is already embedded offline. sentence-transformers is imported lazily so the API image ships without torch.
 - Build order before `docker build`: run_pipeline.py -> build_text_embeddings.py -> image pipeline (optional) -> build_hnsw_index.py, so artifacts/ is complete.
+
+## Observability notes
+- Measured on real search path: request ~12 ms, of which score_candidates ~8 ms, retrieval ~1 ms. Scoring is the bottleneck.
+- Exporters retry with backoff on their own; the API keeps serving if the collector is down.
+- Dashboard metric names verified against the Prometheus naming translation; the compose stack itself was not run in Claude's workspace (Docker Hub blocked).
 
 ## Commands
 pip install -r requirements.txt
