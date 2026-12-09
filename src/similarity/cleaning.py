@@ -15,33 +15,13 @@ from similarity.text import (
     remove_commas,
     remove_non_alphanumeric,
     replace_punctuation_with_spaces,
-    split_camel_case,
     unify_characters,
 )
 
 CLEAN_COLUMNS = [
-    "product_id", "name", "name_match_key", "brand", "brand_match_key", "color", "price", "weight_g",
-    "browsenode", "rating", "rating_count", "rating_adjusted", "child_category", "image_url", "text",
+    "product_id", "name", "name_match_key", "brand", "brand_match_key", "price", "weight_g",
+    "rating", "rating_count", "rating_adjusted", "child_category", "browsenode", "browsenode_is_inferred", "image_url",
 ]
-
-COLOR_WORDS = sorted(
-    [
-        "black", "white", "red", "blue", "green", "yellow", "pink", "purple",
-        "orange", "brown", "grey", "gray", "beige", "maroon", "navy", "navy blue",
-        "sky blue", "royal blue", "dark blue", "light blue", "olive", "khaki",
-        "cream", "gold", "golden", "silver", "peach", "magenta", "violet",
-        "turquoise", "teal", "mustard", "wine", "coral", "lavender", "off white",
-        "multicolor", "multicolour", "multi-color", "multi-colour", "charcoal",
-        "rust", "mint", "rani", "sea green", "dark green", "light green",
-    ],
-    key=len,
-    reverse=True,
-)
-COLOR_REGEX = re.compile(r"\b(" + "|".join(re.escape(color) for color in COLOR_WORDS) + r")\b")
-COLOR_SPELLINGS = {
-    "gray": "grey", "golden": "gold", "multicolour": "multicolor",
-    "multi-color": "multicolor", "multi-colour": "multicolor",
-}
 
 WEIGHT_REGEX = re.compile(r"^\s*([\d.,]+)\s*(g|grams?|kg|kilograms?)\s*$", re.IGNORECASE)
 WRITTEN_REVIEWS_REGEX = re.compile(r"([\d,]+)\s+customer reviews?", re.IGNORECASE)
@@ -81,15 +61,6 @@ def brand_match_key(brand: object) -> str | None:
     if not isinstance(brand, str):
         return None
     return none_if_empty(remove_non_alphanumeric(lowercase(unify_characters(brand))))
-
-
-def color_from_name(name: object) -> str | None:
-    if not isinstance(name, str):
-        return None
-    match = COLOR_REGEX.search(lowercase(name))
-    if not match:
-        return None
-    return COLOR_SPELLINGS.get(match.group(1), match.group(1))
 
 
 def parse_price(raw_price: object) -> float:
@@ -145,9 +116,20 @@ def first_image_url(urls: object) -> str | None:
     return None
 
 
-def build_embedding_text(name: pd.Series, brand: pd.Series, child_category: pd.Series) -> pd.Series:
-    category_words = child_category.fillna("").map(split_camel_case)
-    return (name + ". " + brand.fillna("") + ". " + category_words).str.strip(" .")
+def most_common_browsenode_per_child_category(products: pd.DataFrame, min_share: float) -> pd.Series:
+    known = products.dropna(subset=["browsenode", "child_category"])
+    shares = known.groupby("child_category")["browsenode"].value_counts(normalize=True)
+    top = shares.groupby(level="child_category").head(1).reset_index(level="browsenode")
+    confident = top[top["proportion"] >= min_share]
+    return confident["browsenode"]
+
+
+def fill_missing_browsenode(products: pd.DataFrame, min_share: float) -> pd.DataFrame:
+    inferred = products["child_category"].map(most_common_browsenode_per_child_category(products, min_share))
+    is_inferred = products["browsenode"].isna() & inferred.notna()
+    products["browsenode"] = products["browsenode"].where(~is_inferred, inferred).astype("string")
+    products["browsenode_is_inferred"] = is_inferred
+    return products
 
 
 def add_identity_fields(products: pd.DataFrame, raw: pd.DataFrame, settings: Settings) -> pd.DataFrame:
@@ -156,7 +138,6 @@ def add_identity_fields(products: pd.DataFrame, raw: pd.DataFrame, settings: Set
     products["name_match_key"] = products["name"].map(name_match_key)
     products["brand"] = raw["brand"].map(lambda brand: normalize_brand(brand, settings))
     products["brand_match_key"] = products["brand"].map(brand_match_key)
-    products["color"] = products["name"].map(color_from_name)
     return products
 
 
@@ -182,8 +163,7 @@ def add_category_fields(products: pd.DataFrame, raw: pd.DataFrame, settings: Set
     products["browsenode"] = raw["browsenode"].astype("string")
     products["child_category"] = raw["sales_rank_in_child_category"].map(child_category_from_sales_rank)
     products["image_url"] = raw["medium"].map(first_image_url)
-    products["text"] = build_embedding_text(products["name"], products["brand"], products["child_category"])
-    return products
+    return fill_missing_browsenode(products, settings.browsenode_fill_min_share)
 
 
 def clean_products(raw: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:

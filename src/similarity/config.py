@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     weight_max_g: float = 10_000.0
     uninformative_brands: tuple[str, ...] = ("generic", "unbranded", "na", "n/a", "none")
     rating_prior_strength: float = 10.0
+    browsenode_fill_min_share: float = 0.5
 
 
 @lru_cache
