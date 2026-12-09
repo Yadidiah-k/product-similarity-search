@@ -13,6 +13,7 @@ COPY --from=builder /install /usr/local
 WORKDIR /app
 COPY --chown=app:app src ./src
 COPY --chown=app:app artifacts/products.parquet artifacts/text_embeddings.npy artifacts/text_embeddings.json artifacts/text_hnsw.index artifacts/text_hnsw.json artifacts/image_manifest.csv artifacts/image_embeddings.npy ./artifacts/
+COPY --chown=app:app models ./models
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
