@@ -1,0 +1,14 @@
+1500 pairs, 100 queries, 69% judged similar
+Gender/age and duplicate filter removes 165 pairs; 0% of them were judged similar
+Filtered pairs rank last, as in serving. Real MiniLM and CLIP vectors.
+'as served' uses importance learned from these same labels, so it is in-sample; 'rarity only' uses no labels.
+Pair AUC compares scores across queries, which rank fusion does not support; read it for the single signals only.
+
+                           precision@3  NDCG@5  pair AUC
+random order, filter only        0.771   0.780     0.675
+text only                        0.840   0.873     0.809
+image only                       0.890   0.874     0.819
+attributes, rarity only          0.890   0.912     0.903
+attributes, as served            0.911   0.923     0.925
+fused, rarity only               0.893   0.906     0.821
+fused, as served                 0.900   0.915     0.833
