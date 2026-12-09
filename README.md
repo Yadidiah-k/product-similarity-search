@@ -143,6 +143,8 @@ Overload is handled by uvicorn's concurrency limit (`UVICORN_LIMIT_CONCURRENCY`,
 
 ### Observability and load testing
 
+The measured results (scoring optimisation, container, load tests and the Kubernetes run) are in [`docs/performance.md`](docs/performance.md).
+
 `/metrics` exposes request latency by route and status, requests in flight, search time, result cache hits and misses, products loaded, index load time, and process CPU and memory. The pod template carries Prometheus scrape annotations, and `observability/k8s/servicemonitor.yaml` is a ServiceMonitor for clusters that run the Prometheus operator.
 
 ```bash
@@ -182,7 +184,7 @@ Every setting can be overridden with an environment variable prefixed `SIM_` (`s
 | `scripts/` | Build the artifacts, analyse features, run sample queries |
 | `models/` | Learned attribute importance used in serving |
 | `experiments/` | LLM-judge labels and the experiments behind the scoring choices |
-| `docs/` | Features, duplicates and evaluation write-ups |
+| `docs/` | Features, duplicates, evaluation and performance write-ups |
 | `reports/` | Generated analysis and sample-query reports |
 | `k8s/` | Kubernetes manifests |
 | `observability/` | Prometheus config and alerts, Grafana dashboard, ServiceMonitor |
