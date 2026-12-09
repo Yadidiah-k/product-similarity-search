@@ -1,0 +1,37 @@
+groups:
+  - name: product-similarity
+    rules:
+      - alert: ServiceDown
+        expr: up{job="product-similarity"} == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: A product-similarity instance has stopped answering its metrics scrape
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_request_duration_seconds_count[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: More than 1% of requests are failing with a 5xx status
+
+      - alert: SlowSearches
+        expr: |
+          histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{route="/find_similar_products"}[5m]))) > 0.25
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: The 99th percentile of search handling time is above 250 ms
+
+      - alert: PodsSaturated
+        expr: avg(rate(process_cpu_seconds_total{job="product-similarity"}[2m])) > 0.9
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Pods are using more than 90% of a CPU on average, so the autoscaler should be adding pods

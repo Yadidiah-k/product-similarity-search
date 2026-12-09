@@ -12,3 +12,6 @@ docs
 .pytest_cache
 *.md
 *.stackdump
+observability
+loadtest
+docker-compose.yml
