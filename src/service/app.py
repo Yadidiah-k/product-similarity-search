@@ -3,11 +3,11 @@ import time
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from service.errors import IndexNotReady, ProductNotFound, register_error_handlers
-from service.load_guard import LoadGuard
+from service.metrics import CONTENT_TYPE, MetricsMiddleware, ServiceMetrics
 from service.request_logging import configure_logging, register_request_logging
 from service.schemas import Status, num_similar_query, product_id_query
 from service.settings import ServiceSettings, get_service_settings
@@ -18,10 +18,11 @@ from similarity.search import ProductNotFoundError, SimilaritySearch
 logger = logging.getLogger("service.app")
 
 
-def make_cached_lookup(search: SimilaritySearch, cache_size: int):
+def make_cached_lookup(search: SimilaritySearch, cache_size: int, metrics: ServiceMetrics):
     @lru_cache(maxsize=cache_size)
     def lookup(product_id: str, num_similar: int) -> tuple[str, ...]:
-        return tuple(search.find_similar_products(product_id, num_similar))
+        with metrics.search_seconds.time():
+            return tuple(search.find_similar_products(product_id, num_similar))
 
     return lookup
 
@@ -38,16 +39,18 @@ def create_app(search_settings: Settings | None = None, service_settings: Servic
     service_settings = service_settings or get_service_settings()
     configure_logging(service_settings.log_level)
     state = ServiceState()
-    guard = LoadGuard(
-        service_settings.max_concurrent_searches, service_settings.search_timeout_seconds, service_settings.retry_after_seconds
-    )
+    metrics = ServiceMetrics()
 
     @asynccontextmanager
     async def load_search_before_serving(app: FastAPI):
         started = time.perf_counter()
         search = await run_in_threadpool(SimilaritySearch.load, search_settings)
-        state.lookup = make_cached_lookup(search, service_settings.api_cache_size)
-        logger.info("loaded %d products in %.1f s", len(search.products), time.perf_counter() - started)
+        state.lookup = make_cached_lookup(search, service_settings.api_cache_size, metrics)
+        metrics.watch_cache(state.lookup.cache_info)
+        load_seconds = time.perf_counter() - started
+        metrics.products_loaded.set(len(search.products))
+        metrics.index_load_seconds.set(load_seconds)
+        logger.info("loaded %d products in %.1f s", len(search.products), load_seconds)
         yield
         state.lookup = None
 
@@ -59,6 +62,7 @@ def create_app(search_settings: Settings | None = None, service_settings: Servic
     app.state.service_state = state
     register_error_handlers(app)
     register_request_logging(app)
+    app.add_middleware(MetricsMiddleware, metrics=metrics)
 
     @app.get("/health", response_model=Status, tags=["operations"])
     def report_alive() -> Status:
@@ -69,13 +73,17 @@ def create_app(search_settings: Settings | None = None, service_settings: Servic
         require_ready(request)
         return Status(status="ready")
 
+    @app.get("/metrics", include_in_schema=False)
+    def expose_metrics() -> Response:
+        return Response(content=metrics.render(), media_type=CONTENT_TYPE)
+
     @app.get("/find_similar_products", response_model=list[str], tags=["search"])
     async def find_similar_products(
         request: Request, product_id: str = product_id_query(), num_similar: int = num_similar_query()
     ) -> list[str]:
         lookup = require_ready(request).lookup
         try:
-            return list(await guard.run(lambda: lookup(product_id.strip(), num_similar)))
+            return list(lookup(product_id.strip(), num_similar))
         except ProductNotFoundError:
             raise ProductNotFound(product_id)
 

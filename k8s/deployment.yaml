@@ -18,6 +18,10 @@ spec:
     metadata:
       labels:
         app: product-similarity
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
     spec:
       terminationGracePeriodSeconds: 30
       topologySpreadConstraints:
