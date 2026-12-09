@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     photo_download_retries: int = 2
     photo_retry_wait_seconds: float = 1.0
 
+    hnsw_links_per_node: int = 16
+    hnsw_build_search_width: int = 200
+    hnsw_query_search_width: int = 256
+    text_index_file: str = "text_hnsw.index"
+    text_index_description_file: str = "text_hnsw.json"
+
 
 @lru_cache
 def get_settings() -> Settings:
