@@ -1,0 +1,54 @@
+150 pairs, 7 judges (GPT excluded on 20 pairs where its answers were shifted)
+
+== How strict is each judge (mean score, share judged similar)
+            mean score  similar share
+claude_a          1.61           0.60
+claude_b          1.63           0.59
+gemini            1.61           0.63
+gpt6              1.55           0.59
+grok              1.79           0.63
+mistral           1.60           0.61
+perplexity        1.51           0.61
+
+== Agreement between every pair of judges (weighted kappa: 1 = perfect, 0 = chance)
+           claude_a claude_b gemini  gpt6  grok mistral perplexity
+claude_a                0.99   0.94  0.91  0.92    0.95       0.94
+claude_b       0.99            0.94  0.91  0.92    0.95       0.94
+gemini         0.94     0.94         0.92  0.93    0.93       0.92
+gpt6           0.91     0.91   0.92        0.91    0.92       0.92
+grok           0.92     0.92   0.93  0.91          0.93        0.9
+mistral        0.95     0.95   0.93  0.92  0.93               0.95
+perplexity     0.94     0.94   0.92  0.92   0.9    0.95           
+
+== Each judge vs the 7-judge consensus (agreement on similar yes/no)
+  claude_a 98% | claude_b 97% | gemini 99% | gpt6 97% | grok 99% | mistral 98% | perplexity 99%
+
+pairs where all judges agree exactly: 59% | spread of 2+ points: 5
+
+mean consensus score by candidate source:
+source
+most_shared_words      2.70
+other_category         0.14
+same_brand             1.60
+same_browsenode        2.44
+same_child_category    2.12
+
+== Most disputed pairs
+  "Fort Collins Men's Nehru Jacket" -> "EPG Full Sleeve Men's Jacket"
+     ca:1 cb:1 gemini:2 gpt6:3 grok:3 mistral:2 perplexity:2
+  "Fort Collins Men's Nehru Jacket" -> "Qube By Fort Collins Men's Nylon Jacket"
+     ca:1 cb:1 gemini:2 gpt6:2 grok:3 mistral:2 perplexity:2
+  'MAHREEN Belts for Men Leather Multicol' -> 'speedymonk Justin Bieber Graphic Printed W'
+     ca:0 cb:0 gemini:0 gpt6:2 grok:0 mistral:0 perplexity:0
+  'SIRTEX Tiger Printed Vest (Pack of 4)' -> "DKK Sales OSHOP® Men's Tummy Tucker Vest -"
+     ca:1 cb:1 gemini:3 gpt6:- grok:3 mistral:2 perplexity:2
+  'Bahucharaji Creation Sexy Honeymoon Ni' -> 'Bahucharaji Creation Sexy Honeymoon Nightw'
+     ca:3 cb:3 gemini:3 gpt6:1 grok:3 mistral:3 perplexity:3
+
+== Our scorers against different judges (precision@3 / NDCG@5, after the gender filter)
+                       consensus     claude_a       gemini         grok      mistral   perplexity
+random               0.87 / 0.79  0.82 / 0.76  0.87 / 0.79  0.87 / 0.81  0.84 / 0.79  0.87 / 0.78
+hand-set rules       0.91 / 0.89  0.89 / 0.87  0.93 / 0.90  0.93 / 0.91  0.91 / 0.90  0.89 / 0.86
+logistic regression  0.91 / 0.83  0.91 / 0.82  0.93 / 0.81  0.93 / 0.88  0.87 / 0.82  0.96 / 0.87
+rarity weighting     0.91 / 0.89  0.87 / 0.87  0.93 / 0.91  0.93 / 0.92  0.91 / 0.89  0.91 / 0.88
+rank fusion          0.91 / 0.90  0.87 / 0.87  0.96 / 0.92  0.96 / 0.94  0.91 / 0.89  0.89 / 0.89

@@ -1,0 +1,26 @@
+15 queries, 116 pairs after the gender filter, 77% judged similar
+best possible precision@3 in these pools: 0.956
+
+                     precision@3  ndcg@5  rank agreement
+random                     0.822   0.763           0.016
+hand-set rules             0.867   0.864           0.463
+logistic regression        0.911   0.830           0.335
+lightgbm                   0.889   0.829           0.335
+rarity weighting           0.867   0.870           0.410
+rank fusion                0.844   0.873           0.424
+
+logistic weights learned from all 15 queries (per standard deviation):
+  browsenode       +1.24
+  fabric           +0.73
+  child category   +0.68
+  brand            +0.44
+  weight known     +0.38
+  weight log gap   +0.27
+  price log gap    +0.26
+  price known      -0.26
+  colour           +0.01
+  colour family    +0.01
+
+information per match for a few values (rarity weighting, higher = rarer = stronger evidence):
+  cotton: 0.6, silk: 2.5, georgette: 3.3, linen: 4.6
+  black: 1.6, white: 2.4, navy blue: 3.5, maroon: 3.8
