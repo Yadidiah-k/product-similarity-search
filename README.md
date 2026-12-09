@@ -118,6 +118,23 @@ kubectl apply -f k8s/
 
 A deployment of 3 replicas with startup, readiness and liveness probes, a service, a config map, a horizontal autoscaler and a disruption budget. Push the image to a registry the cluster can pull from, and update `image:` in `k8s/deployment.yaml`.
 
+#### Trying it on a local cluster
+
+`k8s/local/` runs the manifests on [kind](https://kind.sigs.k8s.io/), a Kubernetes cluster inside Docker:
+
+```bash
+kind create cluster --name sim --config k8s/local/kind-cluster.yaml
+docker build -t product-similarity:1.0.0 .
+kind load docker-image product-similarity:1.0.0 --name sim
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl patch deployment metrics-server -n kube-system --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+kubectl apply -f k8s/
+```
+
+The autoscaler needs metrics-server to read CPU, and the patch lets it talk to kind's self-signed kubelets. To load the Service from inside the cluster, create the `k6-script` config map from `loadtest/k6.js` and a sample of ids, then `kubectl apply -f k8s/local/k6-job.yaml`.
+
+On a 2-worker kind cluster, 32 virtual users for 150 s drove the autoscaler from 3 to 15 pods. A rolling restart during that run caused 0 failures in 204,103 requests (about 1,360 requests per second across the cluster, p99 93 ms). The run exposed two bugs that `docker run` had not: Kubernetes cannot verify `runAsNonRoot` for a user given by name, so the image now runs as the numeric user 10001, and the default 1 s probe timeout failed under load, so the probes now allow 3 s (readiness) and 5 s (liveness). Pod disruption and node loss were not tested.
+
 ### Capacity and behaviour under load
 
 A search takes about 2 ms of CPU, so it runs directly on the event loop. Running it in worker threads was slower: with 1 CPU the threads fought over the interpreter lock and the CPU quota, and throughput fell as concurrency rose. Measured with k6 on a 1-CPU container on a laptop, back to back: 206 to 232 requests per second with worker threads, 330 to 420 inline, with a client-side p99 under 120 ms at 16 concurrent users. The load was other background work on the same machine, so treat these as an order of magnitude, not a benchmark. A cluster serves more by adding pods: the autoscaler runs 3 to 30 pods on CPU.

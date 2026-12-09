@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-load
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:latest
+          imagePullPolicy: IfNotPresent
+          args: ["run", "/work/k6.js"]
+          env:
+            - name: TARGET
+              value: http://product-similarity
+            - name: VUS
+              value: "32"
+            - name: DURATION
+              value: 150s
+          volumeMounts:
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: work
+          configMap:
+            name: k6-script

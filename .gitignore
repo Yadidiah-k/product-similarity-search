@@ -11,3 +11,4 @@ __pycache__/
 loadtest/ids.json
 loadtest/metrics_before.txt
 *.stackdump
+loadtest/ids_cluster.json
