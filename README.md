@@ -30,6 +30,8 @@ product_id
 - **Online** (`src/similarity/search.py`): loads the artifacts once and answers a query in a few milliseconds.
 - **Unknown values are never treated as mismatches.** A missing photo or colour leaves that signal out instead of counting against the candidate.
 - **If the filters leave too few results,** the pool widens from 200 up to 800.
+- **Rating only breaks ties.** A well-rated product is not more similar, just more popular, so rating doesn't enter the similarity score. It's shrunk towards the catalogue average (`(10 × average + n × rating) / (10 + n)`) so a single 5-star review doesn't beat 500 reviews at 4.4.
+- **The weight of each signal is configurable** (`SIM_FUSION_WEIGHT_TEXT`, `_IMAGE`, `_ATTRIBUTES`, default 1 each). Giving attributes more weight was tested and gave no reliable gain, so the defaults are equal.
 
 ### Attribute score
 
@@ -57,7 +59,9 @@ The full method, caveats and the design choices these numbers settled (brand rem
 ## Bonus items
 
 - **Approximate nearest neighbour search:** HNSW (Hierarchical Navigable Small World graphs) through FAISS. Each product is a node in a layered graph; a search starts in a sparse top layer and walks greedily down to denser layers, so it visits a tiny fraction of the catalogue. HNSW gives high recall at low latency without training, and new products can be added without a rebuild, which suits a catalogue that changes daily. Settings: 16 links per node, build width 200, search width 256 (`src/similarity/index.py`).
-  > Malkov, Y. A., & Yashunin, D. A. (2018). Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, 42(4), 824–836. [arXiv:1603.09320](https://arxiv.org/abs/1603.09320)
+  - **Measured** ([`reports/ann_benchmark.md`](reports/ann_benchmark.md)): against exact search over all products, HNSW at these settings finds 99.5% of the true top 10 (counting ties) at 0.5 ms per query instead of 5.3 ms.
+  - **Dimensionality reduction was tested and rejected.** PCA to 128 dimensions kept only 84.7% of the true top 10, and the index is small enough (about 50 MB) not to need it. t-SNE only makes 2-D pictures for inspection; it can't place a new product in an existing map, so it can't serve a search.
+  > Malkov, Y. A., & Yashunin, D. A. (2020). Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, 42(4), 824–836. [arXiv:1603.09320](https://arxiv.org/abs/1603.09320)
 - **Multimodal:** product photos are embedded with CLIP ViT-B/32 and used as a separate ranking signal. On the judged pairs, image alone ranks about as well as text, and fusing both with attributes beats every single signal.
 
 ## Quick start
@@ -92,9 +96,9 @@ curl "http://localhost:8000/find_similar_products?product_id=<product_id>&num_si
 | `GET /find_similar_products?product_id=&num_similar=` | Similar product IDs, most similar first. `num_similar` 1–50, default 10. |
 | `GET /health` | The process is alive. |
 | `GET /ready` | The artifacts are loaded and the service can answer searches. |
-| `GET /metrics` | Prometheus metrics. |
+| `GET /metrics` | Prometheus metrics: request counts and latency, search time, cache hits. |
 
-An unknown `product_id` returns 404; a missing or out-of-range parameter returns 422. Interactive docs are at `/docs`.
+An unknown `product_id` returns 404; a missing or out-of-range parameter returns 422; a search before the artifacts have loaded returns 503. Interactive docs are at `/docs`.
 
 ### Docker
 
@@ -146,6 +150,7 @@ Every setting can be overridden with an environment variable prefixed `SIM_` (`s
 | `SIM_CANDIDATE_POOL_SIZE` | `200` | Products retrieved from the index per query |
 | `SIM_MAX_SIMILAR_PRODUCTS` | `50` | Largest `num_similar` accepted |
 | `SIM_IMPORTANCE_STRENGTH` | `0.5` | 0 is pure rarity, 1 trusts the learned importance fully |
+| `SIM_FUSION_WEIGHT_TEXT` / `_IMAGE` / `_ATTRIBUTES` | `1.0` | Weight of each signal in rank fusion; 0 turns a signal off |
 | `SIM_API_CACHE_SIZE` | `4096` | Cached results in the API |
 | `SIM_LOG_LEVEL` | `INFO` | Failed requests log at warning, successful ones at debug |
 | `UVICORN_LIMIT_CONCURRENCY` | `64` | Open connections per pod before it answers 503 |
@@ -165,6 +170,18 @@ Every setting can be overridden with an environment variable prefixed `SIM_` (`s
 | `observability/` | Prometheus config and alerts, Grafana dashboard, ServiceMonitor |
 | `loadtest/` | k6 load test with server-side latency report |
 | `docker-compose.yml` | The service with Prometheus and Grafana |
+
+## Design decisions and trade-offs
+
+- **Retrieve 200, then score, instead of scoring every product.** Scoring the whole catalogue for every request would be slow and wouldn't scale. The cost: candidates come from text vectors, so a product that is similar only by its photo, with a very different name, can be missed. The pool widens to 800 when filters leave too few results; a second retrieval from the image vectors would close the gap.
+- **Rank fusion instead of a weighted sum of scores.** Text cosines, image cosines and attribute scores sit on different scales, and rank fusion needs no tuning to combine them. The cost: it keeps the order but ignores by how much one product beats another.
+- **Equal votes by default.** Weighted fusion was tested on held-out queries and the gains were within noise, so there is no extra number to justify. The weights are settings if behaviour data later supports changing them.
+- **CLIP instead of ResNet or EfficientNet.** The brief suggests ImageNet classifiers. CLIP was trained to match images with descriptions, so its vectors group clothing by what it is and how it looks rather than by ImageNet's 1,000 object classes. The cost: a larger model (ViT-B/32) and slower embedding at build time; serving only reads stored vectors.
+- **Learned attribute importance, trusted halfway.** Rarity alone over-rewards brand. The importance weights fix that, but they come from LLM labels, not shoppers, so they are shrunk halfway towards equal and every multiplier stays between 0.5× and 1.8×.
+- **Gender/age is a filter, not a score.** A men's shirt is never a good answer for a women's kurta, however close the text. The cost: when the group is unknown on either side, the product is kept and other signals decide.
+- **Near-duplicates collapse to one result.** Re-listings of the same product (same photo, or same brand and name) would otherwise fill the list. Colour variants have different photos and stay separate.
+- **Artifacts are baked into the Docker image.** Every replica starts with identical, versioned data and no external storage. The cost: new products mean rebuilding the artifacts and the image. At larger scale the vectors would live in a vector database and new products would be indexed as they arrive.
+- **Evaluation labels come from an LLM.** There are no real "similar" labels in the data, and co-purchase mixes alternatives with items bought together. LLM labels are a stand-in for human raters, with the limits set out in [`docs/evaluation.md`](docs/evaluation.md).
 
 ## Next steps
 
