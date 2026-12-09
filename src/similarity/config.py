@@ -47,10 +47,13 @@ class Settings(BaseSettings):
     text_index_description_file: str = "text_hnsw.json"
 
     candidate_pool_size: int = 200
+    max_candidate_pool_size: int = 800
     max_similar_products: int = 50
 
     use_image_feature: bool = True
     closeness_zero_at_ratio: float = 4.0
+    attribute_importance_path: Path = Path("models/attribute_importance.json")
+    importance_strength: float = 0.5
     rank_fusion_k: int = 60
 
 

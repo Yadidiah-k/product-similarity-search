@@ -1,0 +1,18 @@
+{
+  "importance": {
+    "browsenode": 1.3196,
+    "child_category": 0.8011,
+    "brand_match_key": 0.0,
+    "color": 0.0,
+    "color_family": 1.3594,
+    "fabric": 1.5261,
+    "gender_age": 2.5299,
+    "price": 0.3776,
+    "weight_g": 1.0863
+  },
+  "trained_on": {
+    "pairs": 1500,
+    "queries": 100,
+    "labels": "LLM judge, see experiments/attribute_importance"
+  }
+}

@@ -11,7 +11,7 @@ from similarity.embeddings import load_text_embeddings
 from similarity.images import load_image_vectors
 from similarity.index import load_text_index, nearest_rows
 from similarity.products import load_products
-from similarity.scoring import RarityWeights, image_similarity, score_candidates
+from similarity.scoring import AttributeWeights, image_similarity, load_importance_multipliers, score_candidates
 
 CHILDREN_GROUPS = {"boys", "girls", "kids", "baby"}
 COMPATIBLE_GENDER_AGE = {"men": {"men"}, "women": {"women"}, **{group: CHILDREN_GROUPS for group in CHILDREN_GROUPS}}
@@ -30,9 +30,17 @@ def one_per_duplicate_group(scored: pd.DataFrame, products: pd.DataFrame) -> pd.
     return scored[~groups.duplicated()]
 
 
+class ProductNotFoundError(KeyError):
+    pass
+
+
+class InvalidRequestError(ValueError):
+    pass
+
+
 def check_num_similar(num_similar: int, settings: Settings) -> None:
     if not 1 <= num_similar <= settings.max_similar_products:
-        raise ValueError(f"num_similar must be between 1 and {settings.max_similar_products}, got {num_similar}")
+        raise InvalidRequestError(f"num_similar must be between 1 and {settings.max_similar_products}, got {num_similar}")
 
 
 @dataclass
@@ -42,7 +50,7 @@ class SimilaritySearch:
     text_index: object
     image_vectors: np.ndarray | None
     has_photo_vector: np.ndarray | None
-    rarity: RarityWeights
+    attribute_weights: AttributeWeights
     row_of_product: pd.Series
     settings: Settings
 
@@ -57,18 +65,18 @@ class SimilaritySearch:
             text_index=load_text_index(products, settings),
             image_vectors=image_vectors,
             has_photo_vector=has_photo_vector,
-            rarity=RarityWeights.from_products(products),
+            attribute_weights=AttributeWeights.from_products(products, load_importance_multipliers(settings)),
             row_of_product=pd.Series(np.arange(len(products)), index=products["product_id"]),
             settings=settings,
         )
 
     def row_of(self, product_id: str) -> int:
         if product_id not in self.row_of_product.index:
-            raise KeyError(f"Unknown product_id: {product_id}")
+            raise ProductNotFoundError(product_id)
         return int(self.row_of_product[product_id])
 
-    def candidate_rows(self, query_row: int) -> np.ndarray:
-        rows = nearest_rows(self.text_index, self.text_vectors[query_row], self.settings.candidate_pool_size)
+    def candidate_rows(self, query_row: int, pool_size: int) -> np.ndarray:
+        rows = nearest_rows(self.text_index, self.text_vectors[query_row], pool_size)
         query = self.products.iloc[query_row]
         candidates = self.products.iloc[rows]
         not_the_query_or_its_duplicates = (candidates["duplicate_group"] != query["duplicate_group"]).to_numpy()
@@ -88,13 +96,22 @@ class SimilaritySearch:
     def explain_similar_products(self, product_id: str, num_similar: int) -> pd.DataFrame:
         check_num_similar(num_similar, self.settings)
         query_row = self.row_of(product_id)
-        rows = self.candidate_rows(query_row)
+        pool_size = self.settings.candidate_pool_size
+        while True:
+            best = self.best_candidates(query_row, pool_size)
+            if len(best) >= num_similar or pool_size >= self.settings.max_candidate_pool_size:
+                break
+            pool_size = min(pool_size * 2, self.settings.max_candidate_pool_size)
+        best = best.head(num_similar)
+        return self.products.loc[best.index, ["product_id", "name"]].join(best)
+
+    def best_candidates(self, query_row: int, pool_size: int) -> pd.DataFrame:
+        rows = self.candidate_rows(query_row, pool_size)
         text_similarity = self.text_vectors[rows] @ self.text_vectors[query_row]
         scored = score_candidates(
-            self.products, query_row, rows, text_similarity, self.image_scores(query_row, rows), self.rarity, self.settings
+            self.products, query_row, rows, text_similarity, self.image_scores(query_row, rows), self.attribute_weights, self.settings
         )
-        best = one_per_duplicate_group(scored, self.products).head(num_similar)
-        return self.products.loc[best.index, ["product_id", "name"]].join(best)
+        return one_per_duplicate_group(scored, self.products)
 
     def find_similar_products(self, product_id: str, num_similar: int) -> list[str]:
         return self.explain_similar_products(product_id, num_similar)["product_id"].tolist()

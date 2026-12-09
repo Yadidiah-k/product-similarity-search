@@ -1,0 +1,21 @@
+1500 pairs, 100 queries, 69% judged similar
+
+Held-out queries (5-fold, split by query). Strength 0 is pure rarity.
+              pair_auc  precision_at_3  ndcg_at_5
+strength 0.0     0.882           0.887      0.910
+strength 0.5     0.916           0.908      0.920
+strength 1.0     0.897           0.912      0.923 
+
+Learned importance (mean 1) and the multiplier used in serving:
+                 learned  multiplier at 0.5
+browsenode          1.32               1.16
+child_category      0.80               0.90
+brand_match_key     0.00               0.50
+color               0.00               0.50
+color_family        1.36               1.18
+fabric              1.53               1.26
+gender_age          2.53               1.76
+price               0.38               0.69
+weight_g            1.09               1.04
+
+wrote models/attribute_importance.json

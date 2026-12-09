@@ -82,5 +82,8 @@ def load_text_index(products: pd.DataFrame, settings: Settings | None = None):
 
 
 def nearest_rows(index, query_vector: np.ndarray, count: int) -> np.ndarray:
-    _, rows = index.search(np.ascontiguousarray(query_vector.reshape(1, -1), dtype=np.float32), count)
+    import faiss
+
+    search_width = faiss.SearchParametersHNSW(efSearch=max(index.hnsw.efSearch, count))
+    _, rows = index.search(np.ascontiguousarray(query_vector.reshape(1, -1), dtype=np.float32), count, params=search_width)
     return rows[0][rows[0] >= 0]
