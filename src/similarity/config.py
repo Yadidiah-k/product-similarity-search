@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     text_index_file: str = "text_hnsw.index"
     text_index_description_file: str = "text_hnsw.json"
 
+    use_image_feature: bool = True
+    closeness_zero_at_ratio: float = 4.0
+    rank_fusion_k: int = 60
+
 
 @lru_cache
 def get_settings() -> Settings:
