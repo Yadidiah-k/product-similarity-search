@@ -10,3 +10,4 @@ __pycache__/
 .env
 loadtest/ids.json
 loadtest/metrics_before.txt
+*.stackdump

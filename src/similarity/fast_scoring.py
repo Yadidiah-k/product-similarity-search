@@ -88,12 +88,16 @@ def rank_with_unknown_in_the_middle(values: np.ndarray) -> np.ndarray:
     return ranks
 
 
-def fuse_ranks(signals: dict[str, np.ndarray], ranks: dict[str, np.ndarray], k: int) -> np.ndarray:
+def fuse_ranks(signals: dict[str, np.ndarray], ranks: dict[str, np.ndarray], k: int, weights: dict[str, float] | None = None) -> np.ndarray:
     fused = np.zeros(len(next(iter(signals.values()))))
     for name, values in signals.items():
         if not np.isnan(values).all():
-            fused += 1 / (k + ranks[name])
+            fused += (weights or {}).get(name, 1.0) / (k + ranks[name])
     return fused
+
+
+def fusion_weights(settings: Settings) -> dict[str, float]:
+    return {"text": settings.fusion_weight_text, "image": settings.fusion_weight_image, "attributes": settings.fusion_weight_attributes}
 
 
 def score_candidates_fast(
@@ -109,7 +113,7 @@ def score_candidates_fast(
         {
             **signals,
             **{f"{name}_rank": values for name, values in ranks.items()},
-            "fused_score": fuse_ranks(signals, ranks, settings.rank_fusion_k),
+            "fused_score": fuse_ranks(signals, ranks, settings.rank_fusion_k, fusion_weights(settings)),
             "rating_adjusted": arrays.rating_adjusted[rows],
         },
         index=rows,

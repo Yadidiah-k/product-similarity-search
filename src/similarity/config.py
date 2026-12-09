@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     attribute_importance_path: Path = Path("models/attribute_importance.json")
     importance_strength: float = 0.5
     rank_fusion_k: int = 60
+    fusion_weight_text: float = 1.0
+    fusion_weight_image: float = 1.0
+    fusion_weight_attributes: float = 1.0
 
 
 @lru_cache
