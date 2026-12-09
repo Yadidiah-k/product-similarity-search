@@ -1,29 +1,40 @@
-# ANN and PCA benchmark
+# Approximate nearest neighbour benchmark
 
-> Measured on an earlier build of the text vectors: the same MiniLM model and HNSW settings, with the brand still in the embedding text. Produced by `scripts/benchmark_ann.py` on the `main` branch. The relative numbers (HNSW against exact search and PCA) are what this report is for.
+Exact search scores every product. HNSW (Malkov & Yashunin, IEEE TPAMI 2020, arXiv:1603.09320) walks a layered neighbour graph instead. Recall counts a result as found when its exact score ties the k-th true neighbour, because some products have identical text. Latency is one query at a time on one CPU thread, as a request is served. Builds use all cores.
 
-2000 random queries for recall against the exact 384-d top 10; latency over 500 single queries; co-purchase columns use all 12356 queries that have co-purchase targets.
+## Real catalogue: 29,529 MiniLM vectors, 384 dimensions
 
-| variant | recall@10 vs exact 384-d | tie-aware recall@10 | co-purchase targets in top 10 | co-purchase targets in top 200 | latency p50 ms | latency p95 ms | index MB |
-|---|---|---|---|---|---|---|---|
-| exact flat 384-d | 0.989 | 1 | 0.345 | 0.688 | 5.344 | 6.728 | 45.4 |
-| HNSW M=16 efConstruction=200 efSearch=16 | 0.911 | 0.962 | 0.344 | 0.679 | 0.066 | 0.103 | 49.6 |
-| HNSW M=16 efConstruction=200 efSearch=64 | 0.937 | 0.987 | 0.344 | 0.679 | 0.134 | 0.183 | 49.6 |
-| HNSW M=16 efConstruction=200 efSearch=256 | 0.944 | 0.995 | 0.344 | 0.68 | 0.496 | 0.674 | 49.6 |
-| HNSW M=32 efConstruction=200 efSearch=16 | 0.909 | 0.98 | 0.344 | 0.684 | 0.067 | 0.095 | 53.4 |
-| HNSW M=32 efConstruction=200 efSearch=64 | 0.923 | 0.992 | 0.344 | 0.684 | 0.167 | 0.244 | 53.4 |
-| HNSW M=32 efConstruction=200 efSearch=256 | 0.926 | 0.995 | 0.344 | 0.684 | 0.799 | 1.107 | 53.4 |
-| PCA 64-d (variance kept 71.7%) + exact | 0.724 | 0.74 | 0.323 | 0.67 | 0.707 | 1.069 | 7.6 |
-| PCA 128-d (variance kept 87.5%) + exact | 0.829 | 0.847 | 0.339 | 0.688 | 1.173 | 1.721 | 15.1 |
-| PCA 256-d (variance kept 98.3%) + exact | 0.872 | 0.888 | 0.346 | 0.693 | 2.049 | 2.528 | 30.2 |
-| PCA 128-d whitened (variance kept 87.5%) + exact | 0.72 | 0.738 | 0.338 | 0.672 | 1.104 | 1.216 | 15.1 |
-| PCA 128-d + HNSW M=16 efSearch=64 | 0.789 | 0.837 | 0.337 | 0.679 | 0.1 | 0.131 | 19.4 |
-| PCA 128-d + HNSW M=16 efSearch=256 | 0.793 | 0.84 | 0.337 | 0.679 | 0.394 | 0.508 | 19.4 |
+500 catalogue products as queries. HNSW: 16 links per node, build width 200. Build time 3.7 s, index 50 MB (raw vectors 45 MB).
 
-HNSW build time (seconds)
+| Method | k | Recall@k vs exact | Latency p50 / p95 (ms) |
+|---|---|---|---|
+| Exact (brute force) | 10 | 1.000 | 2.80 / 3.64 |
+| HNSW, efSearch 16 | 10 | 0.969 | 0.06 / 0.10 |
+| HNSW, efSearch 64 | 10 | 0.987 | 0.14 / 0.20 |
+| HNSW, efSearch 256 | 10 | 0.997 | 0.47 / 0.61 |
+| Exact (brute force) | 200 | 1.000 | 2.87 / 3.86 |
+| HNSW, efSearch 64 | 200 | 0.777 | 0.22 / 0.40 |
+| HNSW, efSearch 200 | 200 | 0.978 | 0.46 / 0.66 |
+| HNSW, efSearch 256 | 200 | 0.984 | 0.55 / 0.72 |
+| HNSW, efSearch 512 | 200 | 0.989 | 1.18 / 1.60 |
+| HNSW as served (`nearest_rows`) | 200 | 0.984 | 0.58 / 0.80 |
 
-| variant | seconds |
-|---|---|
-| exact flat 384-d | 0 |
-| HNSW M=16 efConstruction=200 | 6.3 |
-| HNSW M=32 efConstruction=200 | 4.2 |
+### PCA before exact search
+
+Vectors are projected to fewer dimensions, re-normalised, and searched exactly in the smaller space. Recall is against exact search on the full 384 dimensions.
+
+| Dimensions | Variance kept | Recall@10 | Recall@200 | Latency p50 (ms) | Vectors (MB) |
+|---|---|---|---|---|---|
+| 64 | 74.2% | 0.757 | 0.750 | 0.35 | 8 |
+| 128 | 88.7% | 0.855 | 0.820 | 0.87 | 15 |
+| 256 | 98.5% | 0.898 | 0.842 | 1.98 | 30 |
+
+## Scaling: synthetic catalogues
+
+Each synthetic product is a real product vector plus Gaussian noise (sigma 0.03), renormalised, so the catalogue keeps the real clusters. 200 queries made the same way and not in the catalogue. HNSW at the served settings, efSearch 256.
+
+| Products | Build (s) | Exact p50 (ms) | HNSW p50 (ms) | Speed-up | Recall@10 | Recall@200 |
+|---|---|---|---|---|---|---|
+| 100,000 | 20 | 8.91 | 0.67 | 13x | 0.999 | 0.978 |
+| 300,000 | 77 | 27.87 | 0.78 | 36x | 1.000 | 0.968 |
+| 1,000,000 | 271 | 139.50 | 1.37 | 102x | 1.000 | 0.974 |
