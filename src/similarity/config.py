@@ -1,0 +1,25 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="SIM_")
+
+    data_path: Path = Path(
+        "data/marketing_sample_for_amazon_com-amazon_fashion_products__20200201_20200430__30k_data.ldjson"
+    )
+    artifacts_dir: Path = Path("artifacts")
+
+    weight_sentinel: str = "999999999"
+    weight_placeholder_values_g: tuple[float, ...] = (4.54, 9.07)
+    weight_min_g: float = 1.0
+    weight_max_g: float = 10_000.0
+    uninformative_brands: tuple[str, ...] = ("generic", "unbranded", "na", "n/a", "none")
+    rating_prior_strength: float = 10.0
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
