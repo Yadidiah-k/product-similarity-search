@@ -29,6 +29,17 @@ class Settings(BaseSettings):
     text_embeddings_file: str = "text_embeddings.npy"
     text_embeddings_description_file: str = "text_embeddings.json"
 
+    image_model_name: str = "clip-ViT-B-32"
+    image_vector_dimensions: int = 512
+    image_batch_size: int = 32
+    image_download_batch: int = 500
+    image_manifest_file: str = "image_manifest.csv"
+    image_vectors_file: str = "image_embeddings.npy"
+    photo_download_workers: int = 16
+    photo_timeout_seconds: float = 15.0
+    photo_download_retries: int = 2
+    photo_retry_wait_seconds: float = 1.0
+
 
 @lru_cache
 def get_settings() -> Settings:
