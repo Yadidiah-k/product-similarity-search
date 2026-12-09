@@ -8,10 +8,11 @@ import pandas as pd
 
 from similarity.config import Settings, get_settings
 from similarity.embeddings import load_text_embeddings
+from similarity.fast_scoring import ScoringArrays, compute_gender_age_mask, keep_one_per_duplicate_group, score_candidates_fast
 from similarity.images import load_image_vectors
 from similarity.index import load_text_index, nearest_rows
 from similarity.products import load_products
-from similarity.scoring import AttributeWeights, image_similarity, load_importance_multipliers, score_candidates
+from similarity.scoring import AttributeWeights, image_similarity, load_importance_multipliers
 
 CHILDREN_GROUPS = {"boys", "girls", "kids", "baby"}
 COMPATIBLE_GENDER_AGE = {"men": {"men"}, "women": {"women"}, **{group: CHILDREN_GROUPS for group in CHILDREN_GROUPS}}
@@ -51,7 +52,9 @@ class SimilaritySearch:
     image_vectors: np.ndarray | None
     has_photo_vector: np.ndarray | None
     attribute_weights: AttributeWeights
+    scoring_arrays: ScoringArrays
     row_of_product: pd.Series
+    product_ids: np.ndarray
     settings: Settings
 
     @classmethod
@@ -59,14 +62,17 @@ class SimilaritySearch:
         settings = settings or get_settings()
         products = load_products(settings)
         image_vectors, has_photo_vector = load_image_vectors(products, settings) if settings.use_image_feature else (None, None)
+        attribute_weights = AttributeWeights.from_products(products, load_importance_multipliers(settings))
         return cls(
             products=products,
             text_vectors=load_text_embeddings(products, settings),
             text_index=load_text_index(products, settings),
             image_vectors=image_vectors,
             has_photo_vector=has_photo_vector,
-            attribute_weights=AttributeWeights.from_products(products, load_importance_multipliers(settings)),
+            attribute_weights=attribute_weights,
+            scoring_arrays=ScoringArrays.from_products(products, attribute_weights),
             row_of_product=pd.Series(np.arange(len(products)), index=products["product_id"]),
+            product_ids=products["product_id"].to_numpy(),
             settings=settings,
         )
 
@@ -77,10 +83,11 @@ class SimilaritySearch:
 
     def candidate_rows(self, query_row: int, pool_size: int) -> np.ndarray:
         rows = nearest_rows(self.text_index, self.text_vectors[query_row], pool_size)
-        query = self.products.iloc[query_row]
-        candidates = self.products.iloc[rows]
-        not_the_query_or_its_duplicates = (candidates["duplicate_group"] != query["duplicate_group"]).to_numpy()
-        right_gender_age = gender_age_is_compatible(query["gender_age"], candidates["gender_age"]).to_numpy()
+        arrays = self.scoring_arrays
+        not_the_query_or_its_duplicates = arrays.duplicate_group[rows] != arrays.duplicate_group[query_row]
+        right_gender_age = compute_gender_age_mask(
+            arrays.gender_age[query_row], arrays.gender_age[rows], FITS_EVERYONE, COMPATIBLE_GENDER_AGE
+        )
         return rows[not_the_query_or_its_duplicates & right_gender_age]
 
     def image_scores(self, query_row: int, rows: np.ndarray) -> np.ndarray | None:
@@ -93,7 +100,7 @@ class SimilaritySearch:
             self.has_photo_vector[rows],
         )
 
-    def explain_similar_products(self, product_id: str, num_similar: int) -> pd.DataFrame:
+    def rank_similar_products(self, product_id: str, num_similar: int) -> pd.DataFrame:
         check_num_similar(num_similar, self.settings)
         query_row = self.row_of(product_id)
         pool_size = self.settings.candidate_pool_size
@@ -102,19 +109,23 @@ class SimilaritySearch:
             if len(best) >= num_similar or pool_size >= self.settings.max_candidate_pool_size:
                 break
             pool_size = min(pool_size * 2, self.settings.max_candidate_pool_size)
-        best = best.head(num_similar)
+        return best.head(num_similar)
+
+    def explain_similar_products(self, product_id: str, num_similar: int) -> pd.DataFrame:
+        best = self.rank_similar_products(product_id, num_similar)
         return self.products.loc[best.index, ["product_id", "name"]].join(best)
 
     def best_candidates(self, query_row: int, pool_size: int) -> pd.DataFrame:
         rows = self.candidate_rows(query_row, pool_size)
         text_similarity = self.text_vectors[rows] @ self.text_vectors[query_row]
-        scored = score_candidates(
-            self.products, query_row, rows, text_similarity, self.image_scores(query_row, rows), self.attribute_weights, self.settings
+        scored = score_candidates_fast(
+            self.scoring_arrays, query_row, rows, text_similarity, self.image_scores(query_row, rows), self.settings
         )
-        return one_per_duplicate_group(scored, self.products)
+        return keep_one_per_duplicate_group(scored, self.scoring_arrays)
 
     def find_similar_products(self, product_id: str, num_similar: int) -> list[str]:
-        return self.explain_similar_products(product_id, num_similar)["product_id"].tolist()
+        best = self.rank_similar_products(product_id, num_similar)
+        return self.product_ids[best.index.to_numpy()].tolist()
 
 
 @lru_cache
