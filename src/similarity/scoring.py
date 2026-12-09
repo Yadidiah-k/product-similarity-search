@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from similarity.config import Settings, get_settings
+from similarity.config import Settings
 
 MATCHED_ATTRIBUTES = ["browsenode", "child_category", "brand_match_key", "color", "color_family", "fabric", "gender_age"]
 CLOSENESS_ATTRIBUTES = ["price", "weight_g"]
@@ -69,57 +69,7 @@ def rarity_points(query: pd.Series, candidates: pd.DataFrame, weights: Attribute
     return earned, possible
 
 
-def attribute_similarity(query: pd.Series, candidates: pd.DataFrame, weights: AttributeWeights, settings: Settings) -> pd.Series:
-    earned, possible = rarity_points(query, candidates, weights, settings)
-    multipliers = pd.Series(weights.multiplier_by_attribute)[ALL_ATTRIBUTES]
-    earned_total = earned.mul(multipliers).sum(axis=1)
-    possible_total = possible.mul(multipliers).sum(axis=1)
-    return (earned_total / possible_total).where(possible_total > 0)
-
-
 def image_similarity(query_vector: np.ndarray, candidate_vectors: np.ndarray, query_has_photo: bool, candidates_have_photo: np.ndarray) -> np.ndarray:
     if not query_has_photo:
         return np.full(len(candidate_vectors), np.nan)
     return np.where(candidates_have_photo, candidate_vectors @ query_vector, np.nan)
-
-
-def rank_with_unknown_in_the_middle(values: pd.Series) -> pd.Series:
-    ranks = values.rank(ascending=False, method="average")
-    middle_rank = (len(values) + 1) / 2
-    return ranks.fillna(middle_rank)
-
-
-def reciprocal_rank_fusion(signals: pd.DataFrame, k: int) -> pd.Series:
-    fused = pd.Series(0.0, index=signals.index)
-    for signal in signals.columns:
-        if signals[signal].notna().any():
-            fused += 1 / (k + rank_with_unknown_in_the_middle(signals[signal]))
-    return fused
-
-
-def score_candidates(
-    products: pd.DataFrame,
-    query_row: int,
-    candidate_rows: np.ndarray,
-    text_similarity: np.ndarray,
-    image_scores: np.ndarray | None,
-    weights: AttributeWeights,
-    settings: Settings | None = None,
-) -> pd.DataFrame:
-    settings = settings or get_settings()
-    query = products.iloc[query_row]
-    candidates = products.iloc[candidate_rows]
-    signals = pd.DataFrame(
-        {
-            "text": text_similarity,
-            "image": image_scores if image_scores is not None and settings.use_image_feature else np.nan,
-            "attributes": attribute_similarity(query, candidates, weights, settings).to_numpy(),
-        },
-        index=candidates.index,
-    )
-    ranks = signals.apply(rank_with_unknown_in_the_middle).add_suffix("_rank")
-    scored = pd.concat([signals, ranks], axis=1).assign(
-        fused_score=reciprocal_rank_fusion(signals, settings.rank_fusion_k),
-        rating_adjusted=candidates["rating_adjusted"],
-    )
-    return scored.sort_values(["fused_score", "rating_adjusted"], ascending=False, kind="stable")

@@ -15,8 +15,9 @@ sys.path.insert(0, str(REPO_DIR / "experiments" / "attribute_importance"))
 from evaluate_ranking import evaluate_ranking, fill_unknown_with_median, push_filtered_to_bottom
 from similarity.embeddings import embed_texts, load_text_model
 from similarity.index import build_text_index
-from similarity.scoring import AttributeWeights, attribute_similarity, rank_with_unknown_in_the_middle
-from similarity.search import SimilaritySearch, gender_age_is_compatible
+from similarity.fast_scoring import ScoringArrays, compute_attribute_similarity, rank_with_unknown_in_the_middle
+from similarity.scoring import AttributeWeights
+from similarity.search import SimilaritySearch
 from similarity.text import split_camel_case
 from train_attribute_importance import load_labels
 
@@ -31,35 +32,34 @@ def embedding_text_with_brand(products: pd.DataFrame) -> list[str]:
     return (products["name"] + ". " + products["brand"].fillna("") + ". " + category_words).str.strip(" .").tolist()
 
 
-def collect_signals(search: SimilaritySearch, labels: pd.DataFrame, text_vectors: np.ndarray, rarity_only: AttributeWeights) -> list[dict]:
-    products, settings = search.products, search.settings
+def collect_signals(search: SimilaritySearch, labels: pd.DataFrame, text_vectors: np.ndarray, rarity_only: ScoringArrays) -> list[dict]:
+    settings = search.settings
     signals = []
     for query_id, positions in labels.groupby("query_id").indices.items():
         query_row = int(search.row_of_product[query_id])
         rows = search.row_of_product.loc[labels["candidate_id"].iloc[positions]].to_numpy()
-        query, candidates = products.iloc[query_row], products.iloc[rows]
-        kept = (
-            gender_age_is_compatible(query["gender_age"], candidates["gender_age"]).to_numpy()
-            & (candidates["duplicate_group"] != query["duplicate_group"]).to_numpy()
-        )
+        image = search.image_scores(query_row, rows)
         signals.append(
             {
                 "positions": positions,
-                "kept": kept,
+                "kept": search.allowed_candidates_mask(query_row, rows),
                 "text": text_vectors[rows] @ text_vectors[query_row],
-                "image": search.image_scores(query_row, rows),
-                "attributes, as served": attribute_similarity(query, candidates, search.attribute_weights, settings).to_numpy(),
-                "attributes, rarity only": attribute_similarity(query, candidates, rarity_only, settings).to_numpy(),
+                "image": np.full(len(rows), np.nan) if image is None else image,
+                "attributes, as served": compute_attribute_similarity(search.scoring_arrays, query_row, rows, settings),
+                "attributes, rarity only": compute_attribute_similarity(rarity_only, query_row, rows, settings),
             }
         )
     return signals
 
 
 def weighted_rank_fusion(signal: dict, attribute_key: str, attribute_weight: float, k: int) -> np.ndarray:
-    votes = pd.DataFrame({"text": signal["text"], "image": signal["image"], "attributes": signal[attribute_key]})
+    votes = {"text": signal["text"], "image": signal["image"], "attributes": signal[attribute_key]}
     weights = {"text": 1.0, "image": 1.0, "attributes": attribute_weight}
-    fused = sum(weights[name] / (k + rank_with_unknown_in_the_middle(votes[name])) for name in votes if votes[name].notna().any())
-    return push_filtered_to_bottom(fill_unknown_with_median(np.asarray(fused)), signal["kept"])
+    fused = np.zeros(len(signal["text"]))
+    for name, values in votes.items():
+        if not np.isnan(values).all():
+            fused += weights[name] / (k + rank_with_unknown_in_the_middle(values))
+    return push_filtered_to_bottom(fill_unknown_with_median(fused), signal["kept"])
 
 
 def text_only_ranking(signal: dict) -> np.ndarray:
@@ -161,7 +161,7 @@ def main() -> None:
     search = SimilaritySearch.load()
     products, settings = search.products, search.settings
     labels = load_labels()
-    rarity_only = AttributeWeights.from_products(products)
+    rarity_only = ScoringArrays.from_products(products, AttributeWeights.from_products(products))
 
     brand_vectors = embed_texts(embedding_text_with_brand(products), load_text_model(settings.text_model_name), settings.embedding_batch_size)
     with_brand = collect_signals(search, labels, brand_vectors, rarity_only)

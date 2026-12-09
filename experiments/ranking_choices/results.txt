@@ -23,4 +23,4 @@ Brand clustering on 100 random queries, top 10:
 3. Candidate pool 400 against 200 (the judged pools are fixed, so no labels cover this)
 
   pool 400: #1 same brand 0.66, same-brand share of top 10 0.43, all 10 same brand 9 of 74 branded queries, same child category 0.964
-  top-10 overlap with pool 200 0.90, median latency 4 ms -> 3 ms
+  top-10 overlap with pool 200 0.90, median latency 5 ms -> 3 ms

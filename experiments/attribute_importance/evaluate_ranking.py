@@ -10,8 +10,9 @@ REPO_DIR = EXPERIMENT_DIR.parents[1]
 sys.path.insert(0, str(REPO_DIR / "src"))
 sys.path.insert(0, str(EXPERIMENT_DIR))
 
-from similarity.scoring import AttributeWeights, attribute_similarity, reciprocal_rank_fusion
-from similarity.search import SimilaritySearch, gender_age_is_compatible
+from similarity.fast_scoring import ScoringArrays, compute_attribute_similarity, fuse_ranks, rank_with_unknown_in_the_middle
+from similarity.scoring import AttributeWeights
+from similarity.search import SimilaritySearch
 from train_attribute_importance import load_labels, precision_at_k_with_ties
 
 RANDOM_REPEATS = 50
@@ -35,35 +36,34 @@ def push_filtered_to_bottom(values: np.ndarray, kept: np.ndarray) -> np.ndarray:
     return np.where(kept, values, values.min() - 1)
 
 
-def score_one_query(search: SimilaritySearch, rarity_only: AttributeWeights, query_row: int, candidate_rows: np.ndarray) -> tuple[dict, np.ndarray]:
-    products, settings = search.products, search.settings
-    query, candidates = products.iloc[query_row], products.iloc[candidate_rows]
-    kept = (
-        gender_age_is_compatible(query["gender_age"], candidates["gender_age"]).to_numpy()
-        & (candidates["duplicate_group"] != query["duplicate_group"]).to_numpy()
-    )
+def fuse_as_served(text: np.ndarray, image: np.ndarray, attributes: np.ndarray, k: int) -> np.ndarray:
+    signals = {"text": text, "image": image, "attributes": attributes}
+    ranks = {name: rank_with_unknown_in_the_middle(values) for name, values in signals.items()}
+    return fuse_ranks(signals, ranks, k)
+
+
+def score_one_query(search: SimilaritySearch, rarity_only: ScoringArrays, query_row: int, candidate_rows: np.ndarray) -> tuple[dict, np.ndarray]:
+    settings = search.settings
+    kept = search.allowed_candidates_mask(query_row, candidate_rows)
     text = search.text_vectors[candidate_rows] @ search.text_vectors[query_row]
     image = search.image_scores(query_row, candidate_rows)
-    attributes_rarity = attribute_similarity(query, candidates, rarity_only, settings).to_numpy()
-    attributes_served = attribute_similarity(query, candidates, search.attribute_weights, settings).to_numpy()
-
-    def fuse(attributes: np.ndarray) -> np.ndarray:
-        signals = pd.DataFrame({"text": text, "image": image, "attributes": attributes})
-        return reciprocal_rank_fusion(signals, settings.rank_fusion_k).to_numpy()
-
+    if image is None:
+        image = np.full(len(candidate_rows), np.nan)
+    attributes_rarity = compute_attribute_similarity(rarity_only, query_row, candidate_rows, settings)
+    attributes_served = compute_attribute_similarity(search.scoring_arrays, query_row, candidate_rows, settings)
     raw = {
         "text only": text,
         "image only": image,
         "attributes, rarity only": attributes_rarity,
         "attributes, as served": attributes_served,
-        "fused, rarity only": fuse(attributes_rarity),
-        "fused, as served": fuse(attributes_served),
+        "fused, rarity only": fuse_as_served(text, image, attributes_rarity, settings.rank_fusion_k),
+        "fused, as served": fuse_as_served(text, image, attributes_served, settings.rank_fusion_k),
     }
     return {name: push_filtered_to_bottom(fill_unknown_with_median(values), kept) for name, values in raw.items()}, kept
 
 
 def score_all_pairs(search: SimilaritySearch, labels: pd.DataFrame) -> tuple[dict, np.ndarray]:
-    rarity_only = AttributeWeights.from_products(search.products)
+    rarity_only = ScoringArrays.from_products(search.products, AttributeWeights.from_products(search.products))
     scores = {name: np.zeros(len(labels)) for name in METHODS}
     kept = np.zeros(len(labels), dtype=bool)
     for query_id, positions in labels.groupby("query_id").indices.items():

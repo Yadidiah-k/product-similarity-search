@@ -13,7 +13,7 @@ from service.schemas import Status, num_similar_query, product_id_query
 from service.settings import ServiceSettings, get_service_settings
 from service.state import ServiceState
 from similarity.config import Settings, get_settings
-from similarity.search import SimilaritySearch
+from similarity.search import ProductNotFoundError, SimilaritySearch
 
 logger = logging.getLogger("service.app")
 
@@ -76,7 +76,7 @@ def create_app(search_settings: Settings | None = None, service_settings: Servic
         lookup = require_ready(request).lookup
         try:
             return list(await guard.run(lambda: lookup(product_id.strip(), num_similar)))
-        except KeyError:
+        except ProductNotFoundError:
             raise ProductNotFound(product_id)
 
     return app

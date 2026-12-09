@@ -19,18 +19,6 @@ COMPATIBLE_GENDER_AGE = {"men": {"men"}, "women": {"women"}, **{group: CHILDREN_
 FITS_EVERYONE = "unisex"
 
 
-def gender_age_is_compatible(query_group: object, candidate_groups: pd.Series) -> pd.Series:
-    if pd.isna(query_group) or query_group == FITS_EVERYONE:
-        return pd.Series(True, index=candidate_groups.index)
-    allowed = COMPATIBLE_GENDER_AGE.get(query_group, {query_group})
-    return candidate_groups.isna() | (candidate_groups == FITS_EVERYONE) | candidate_groups.isin(allowed)
-
-
-def one_per_duplicate_group(scored: pd.DataFrame, products: pd.DataFrame) -> pd.DataFrame:
-    groups = products.loc[scored.index, "duplicate_group"]
-    return scored[~groups.duplicated()]
-
-
 class ProductNotFoundError(KeyError):
     pass
 
@@ -81,14 +69,17 @@ class SimilaritySearch:
             raise ProductNotFoundError(product_id)
         return int(self.row_of_product[product_id])
 
-    def candidate_rows(self, query_row: int, pool_size: int) -> np.ndarray:
-        rows = nearest_rows(self.text_index, self.text_vectors[query_row], pool_size)
+    def allowed_candidates_mask(self, query_row: int, rows: np.ndarray) -> np.ndarray:
         arrays = self.scoring_arrays
         not_the_query_or_its_duplicates = arrays.duplicate_group[rows] != arrays.duplicate_group[query_row]
         right_gender_age = compute_gender_age_mask(
             arrays.gender_age[query_row], arrays.gender_age[rows], FITS_EVERYONE, COMPATIBLE_GENDER_AGE
         )
-        return rows[not_the_query_or_its_duplicates & right_gender_age]
+        return not_the_query_or_its_duplicates & right_gender_age
+
+    def candidate_rows(self, query_row: int, pool_size: int) -> np.ndarray:
+        rows = nearest_rows(self.text_index, self.text_vectors[query_row], pool_size)
+        return rows[self.allowed_candidates_mask(query_row, rows)]
 
     def image_scores(self, query_row: int, rows: np.ndarray) -> np.ndarray | None:
         if self.image_vectors is None:
