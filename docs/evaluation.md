@@ -14,7 +14,7 @@ An LLM judge stands in for human raters.
 - **Set:** 100 query products from 49 child categories, 15 candidates each, 1,500 pairs. Candidates come from four sources: 8 text neighbours, 3 from the same child category, 2 from the same browsenode, 2 from another category.
 - **Blind:** judges see only product facts (name, brand, category, target group, colour, fabric, price, weight), never the candidate source or any score. Labels are matched by product ID, never by row order.
 - **Sanity check:** candidates from another category were judged similar 2% of the time; same child category 89%.
-- **Can an LLM be trusted here?** A 15-query pilot ([`llm_judge_pilot`](../experiments/llm_judge_pilot/README.md)) gave the same pairs to Claude, Gemini, GPT, Grok, Mistral and Perplexity. Judges from different vendors agreed with weighted kappa 0.90 to 0.95 (1 is perfect, 0 is chance), so the labels are not one model's taste.
+- **Can an LLM be trusted here?** A 15-query pilot ([`llm_judge_pilot`](../experiments/llm_judge_pilot/README.md)) gave the same pairs to Claude, Gemini, GPT, Grok, Mistral and Perplexity. Judges from different vendors agreed with weighted kappa 0.90 to 0.95 (1 is perfect, 0 is chance), which suggests the rubric is not one model's taste. The 100-query labels used below all come from Claude judges, so that cross-vendor check covers the rubric, not these exact labels.
 
 ## The metrics
 
@@ -78,7 +78,7 @@ The judged pools are fixed at 15 candidates, so the labels cannot score this. On
 
 ## Limits
 
-- The labels come from language models reading text, not from shoppers, and they never saw photos.
+- The labels come from one model family (Claude) reading text, not from shoppers, and the judges never saw photos.
 - "As served" rows use attribute importance learned from these same labels, so they are in-sample. The "rarity only" rows use no labels and are the fair comparison.
 - Each query ranks only its 15 judged candidates, not the whole catalogue. Retrieval from 29,529 products is checked separately in [`sample_queries.md`](../reports/sample_queries.md).
 - The pools are easy: random order already reaches 0.771 precision@3.
