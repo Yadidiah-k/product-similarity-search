@@ -28,7 +28,7 @@ A profile of 140 searches put about 77% of the time in `score_candidates` and 8%
 
 ### Change
 
-`src/similarity/fast_scoring.py` turns the product table into numpy arrays once at load (integer codes for the categorical attributes, float arrays for price and weight). Rarity points, closeness, tied ranks, rank fusion, the duplicate-group filter and the gender/age filter all run on those arrays. `find_similar_products` also skips the final pandas join that only `explain_similar_products` needs. The pandas functions in `scoring.py` were kept as the reference.
+`src/similarity/fast_scoring.py` turns the product table into numpy arrays once at load (integer codes for the categorical attributes, float arrays for price and weight). Rarity points, closeness, tied ranks, rank fusion, the duplicate-group filter and the gender/age filter all run on those arrays. `find_similar_products` also skips the final pandas join that only `explain_similar_products` needs. The pandas functions in `scoring.py` were kept as the reference for the equivalence check below, then removed once the experiments switched to the serving scorer (commit `4b65923`), so evaluation and serving run the same code.
 
 | Step | p50 | p95 | p99 | Requests/s (one thread) |
 |---|---|---|---|---|
