@@ -141,9 +141,9 @@ def fabric_from_name(name: object) -> str | None:
     return FABRIC_SPELLINGS.get(match.group(1), match.group(1))
 
 
-def build_embedding_text(name: pd.Series, brand: pd.Series, child_category: pd.Series) -> pd.Series:
+def build_embedding_text(name: pd.Series, child_category: pd.Series) -> pd.Series:
     category_words = child_category.fillna("").map(split_camel_case)
-    return (name + ". " + brand.fillna("") + ". " + category_words).str.strip(" .")
+    return (name + ". " + category_words).str.strip(" .")
 
 
 def add_features(products: pd.DataFrame) -> pd.DataFrame:
@@ -152,5 +152,5 @@ def add_features(products: pd.DataFrame) -> pd.DataFrame:
     products["color_family"] = products["color"].map(color_family)
     products["gender_age"] = [combine_gender_age(name, category) for name, category in zip(products["name"], products["child_category"])]
     products["fabric"] = products["name"].map(fabric_from_name)
-    products["text"] = build_embedding_text(products["name"], products["brand"], products["child_category"])
+    products["text"] = build_embedding_text(products["name"], products["child_category"])
     return products

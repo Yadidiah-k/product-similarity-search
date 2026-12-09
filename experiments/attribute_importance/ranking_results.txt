@@ -6,9 +6,9 @@ Pair AUC compares scores across queries, which rank fusion does not support; rea
 
                            precision@3  NDCG@5  pair AUC
 random order, filter only        0.771   0.780     0.675
-text only                        0.840   0.873     0.809
+text only                        0.883   0.894     0.842
 image only                       0.890   0.874     0.819
 attributes, rarity only          0.890   0.912     0.903
 attributes, as served            0.911   0.923     0.925
-fused, rarity only               0.893   0.906     0.821
-fused, as served                 0.900   0.915     0.833
+fused, rarity only               0.920   0.919     0.834
+fused, as served                 0.933   0.929     0.845
