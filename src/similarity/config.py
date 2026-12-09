@@ -11,6 +11,7 @@ class Settings(BaseSettings):
         "data/marketing_sample_for_amazon_com-amazon_fashion_products__20200201_20200430__30k_data.ldjson"
     )
     artifacts_dir: Path = Path("artifacts")
+    products_file: str = "products.parquet"
 
     weight_sentinel: str = "999999999"
     weight_placeholder_values_g: tuple[float, ...] = (4.54, 9.07)
@@ -21,6 +22,12 @@ class Settings(BaseSettings):
     browsenode_fill_min_share: float = 0.5
     duplicate_price_tolerance: float = 0.02
     duplicate_requires_same_photo: bool = True
+
+    text_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_text_column: str = "text"
+    embedding_batch_size: int = 64
+    text_embeddings_file: str = "text_embeddings.npy"
+    text_embeddings_description_file: str = "text_embeddings.json"
 
 
 @lru_cache
