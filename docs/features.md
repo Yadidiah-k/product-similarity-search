@@ -76,7 +76,8 @@ How each product attribute is built, why it is used and how it enters the score.
 
 ## Embedding text
 
-- **What the text model reads:** name, brand and category words, for example "LA' Facon Cotton Kalamkari Handblock Saree Blouse Fabric ... la' facon. Womens Kurtas Kurtis".
+- **What the text model reads:** the name and the category words, for example "Prakhya Women's Anarkali Kurta. Womens Kurtas Kurtis".
+- **Why the brand field is left out:** with the brand appended, the text vectors grouped products by brand rather than by what they are. Removing it raised precision@3 on the judged pairs for every ranking method, including the one that uses no labels (0.893 to 0.920), and cut queries whose top 10 were all one brand from 14 to 10 of 74. Brand still counts in two places: in the name, when the seller wrote it there, and as an attribute match. Full numbers and method: [`evaluation.md`](evaluation.md#decisions-tested).
 
 ## Fields not used
 
