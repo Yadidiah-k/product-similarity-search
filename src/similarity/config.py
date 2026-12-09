@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     uninformative_brands: tuple[str, ...] = ("generic", "unbranded", "na", "n/a", "none")
     rating_prior_strength: float = 10.0
     browsenode_fill_min_share: float = 0.5
+    duplicate_price_tolerance: float = 0.02
+    duplicate_requires_same_photo: bool = True
 
 
 @lru_cache
