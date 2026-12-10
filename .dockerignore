@@ -15,3 +15,5 @@ docs
 observability
 loadtest
 docker-compose.yml
+artifacts/image_batches
+artifacts/*.tmp

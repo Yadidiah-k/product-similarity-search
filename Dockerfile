@@ -13,7 +13,7 @@ RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app 
 COPY --from=builder /install /usr/local
 WORKDIR /app
 COPY --chown=app:app src ./src
-COPY --chown=app:app artifacts/products.parquet artifacts/text_embeddings.npy artifacts/text_embeddings.json artifacts/text_hnsw.index artifacts/text_hnsw.json artifacts/image_manifest.csv artifacts/image_embeddings.npy ./artifacts/
+COPY --chown=app:app artifacts ./artifacts
 COPY --chown=app:app models ./models
 USER 10001:10001
 EXPOSE 8000
