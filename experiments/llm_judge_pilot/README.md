@@ -38,11 +38,11 @@ Judges see only product facts (name, brand, maker, category, target group, colou
 
 Weighted kappa between judges from different vendors is 0.90 to 0.95 (1 is perfect agreement, 0 is chance). The two Claude judges agree at 0.99, which says less because they are the same model. Candidates from other categories average 0.14 out of 3 in the consensus, as they should.
 
-Only 5 of 150 pairs differ by 2 or more points. Three are genuinely ambiguous: a Nehru jacket against listings that only say "Men's Jacket" (twice), and a printed vest against a tummy-tucker shaping vest. The other two are GPT output errors (see below).
+Only 5 of 150 pairs differ by 2 or more points. Three are genuinely ambiguous: a Nehru jacket against listings that only say "Men's Jacket" (twice), and a printed vest against a tummy-tucker shaping vest. The other two are GPT mistakes of different kinds. In the belt query, GPT's reason describes a men's leather belt while the candidate is a printed T-shirt, so its answer slipped to the wrong row. In the babydoll query, GPT scored an exact duplicate listing 1 because the listing's category field says camisole: it read the right row and judged it wrongly from a mislabelled category.
 
 ### GPT's answers slipped by a row
 
-In the girls' T-shirt and men's vest queries, GPT's scores line up with the other judges almost exactly once moved by one row (mean gap 1.60 and 1.25 as given, 0.22 and 0.06 shifted), and its reasons describe the neighbouring product. GPT is excluded for those 20 pairs. Two more GPT scores elsewhere carry reasons for other products, so labels must always be matched by product ID, never by row order.
+In the girls' T-shirt and men's vest queries, GPT's scores line up with the other judges almost exactly once moved by one row (mean gap 1.60 and 1.25 as given, 0.22 and 0.06 shifted), and its reasons describe the neighbouring product. GPT is excluded for those 20 pairs. The belt row above is one more slip outside those queries, so labels must always be matched by product ID, never by row order.
 
 ### Scorers against each judge
 

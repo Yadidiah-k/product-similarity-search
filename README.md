@@ -4,7 +4,7 @@
 </picture>
 
 <p align="center">
-  <a href="docs/evaluation.md"><img src="https://img.shields.io/badge/precision@3-0.933-2547E6?style=flat-square&labelColor=1b1a16" alt="precision at 3: 0.933" /></a>
+  <a href="docs/evaluation.md"><img src="https://img.shields.io/badge/precision@3%20(no%20labels%20used)-0.920-2547E6?style=flat-square&labelColor=1b1a16" alt="precision at 3 without learned weights: 0.920" /></a>
   <a href="reports/ann_benchmark.md"><img src="https://img.shields.io/badge/hnsw%20pool%20recall-98.4%25-2547E6?style=flat-square&labelColor=1b1a16" alt="HNSW pool recall 98.4%" /></a>
   <a href="docs/performance.md"><img src="https://img.shields.io/badge/kind%20cluster-0%20failures%20in%20204k%20requests-2547E6?style=flat-square&labelColor=1b1a16" alt="0 failures in 204k requests" /></a>
   <br />
@@ -35,6 +35,7 @@ The same search is served over HTTP by a FastAPI service, packaged with a Docker
 | **Part 3** · vector search, with the paper | HNSW through FAISS · [§04](#04--approximate-nearest-neighbour-search) · [`reports/ann_benchmark.md`](reports/ann_benchmark.md) |
 | **Optional** · multimodal text + image, configurable weights, fallbacks | MiniLM + CLIP · [§02](#02--scoring) |
 | **Design decisions and trade-offs** | [§08](#08--design-decisions-and-trade-offs) |
+| **Tests** | [`tests/`](tests/) · `pytest`, no data needed |
 
 ---
 
@@ -123,9 +124,9 @@ The dataset has no similarity labels, so an LLM judge scored 1,500 product pairs
 %%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#2547E6"}}}}%%
 xychart-beta
     title "Precision@3 on 1,500 judged pairs"
-    x-axis ["random order", "text only", "image only", "search as served"]
+    x-axis ["random order", "text only", "image only", "search, rarity only", "search as served"]
     y-axis "precision@3" 0.7 --> 1.0
-    bar [0.771, 0.883, 0.890, 0.933]
+    bar [0.771, 0.883, 0.890, 0.920, 0.933]
 ```
 
 | Ranking | Precision@3 | NDCG@5 |
@@ -133,7 +134,11 @@ xychart-beta
 | Random order (filter only) | 0.771 | 0.780 |
 | Text only | 0.883 | 0.894 |
 | Image only | 0.890 | 0.874 |
-| **Search as served** | **0.933** | **0.929** |
+| **Search, rarity weights only (no labels used)** | **0.920** | **0.919** |
+| Search as served (in-sample) | 0.933 | 0.929 |
+
+The served attribute weights were learned from these same labels, so 0.933 is an in-sample number. The rarity-only
+search uses no labels at all, so **0.920 is the fair figure**; the learned weights add a little on top of it.
 
 The full method, caveats and the design choices these numbers settled (brand removed from the embedding text,
 equal-vote fusion, pool of 200) are in [`docs/evaluation.md`](docs/evaluation.md). A run on 100 random catalogue
@@ -172,15 +177,26 @@ xychart-beta
 
 ### §05 · quick start
 
-Requires Python 3.11. Put the dataset file from [Kaggle](https://www.kaggle.com/datasets/promptcloud/amazon-fashion-products-2020) in `data/`.
+**Tests** need no dataset or build. They run on a made-up 14-product catalogue in under a second:
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+They cover the API (200, 404, 422, 503, metrics), the gender/age filter, duplicate collapsing, the widening pool,
+rating tie-breaks and the scoring maths.
+
+**Full build.** Requires Python 3.11. Put the dataset file from [Kaggle](https://www.kaggle.com/datasets/promptcloud/amazon-fashion-products-2020) in `data/`.
 
 ```bash
 pip install -r requirements.txt
 python scripts/build_artifacts.py --with-images
 ```
 
-Building downloads the MiniLM and CLIP models and about 29,500 product photos, which takes a while. Without
-`--with-images`, set `SIM_USE_IMAGE_FEATURE=false` to serve with text and attributes only.
+Building downloads the MiniLM and CLIP models and about 29,500 product photos. The text-only part takes about five
+minutes on a laptop CPU; the photos take longer, mostly downloading. To skip them, run `build_artifacts.py` without
+`--with-images` and set `SIM_USE_IMAGE_FEATURE=false` to serve with text and attributes only.
 
 **Python**
 
@@ -241,7 +257,12 @@ docker build -t product-similarity:1.0.0 .
 docker run -p 8000:8000 product-similarity:1.0.0
 ```
 
-The image holds only the artifact files the service loads, so build the artifacts first.
+The image copies whatever is in `artifacts/`, so build the artifacts first. For a text-only build (no
+`--with-images`), run it with images turned off:
+
+```bash
+docker run -p 8000:8000 -e SIM_USE_IMAGE_FEATURE=false product-similarity:1.0.0
+```
 
 ```bash
 kubectl apply -f k8s/
@@ -393,6 +414,7 @@ models/              learned attribute importance used in serving
 experiments/         LLM-judge labels and the experiments behind the scoring choices
 docs/                features, duplicates, evaluation and performance write-ups
 reports/             generated analysis, sample-query and ANN benchmark reports
+tests/               pytest suite on a made-up catalogue: API, filters, duplicates, scoring
 k8s/                 Kubernetes manifests
 observability/       Prometheus config and alerts, Grafana dashboard, ServiceMonitor
 loadtest/            k6 load test with server-side latency report
